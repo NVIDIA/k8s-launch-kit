@@ -98,10 +98,17 @@ within the subscribed channel in place; changing an operator's channel or
 `selectedRelease` and re-applying upgrades the installed operator to that line
 rather than holding at the previous version.
 
-Launch Kit does not install operators during `deploy`: apply the three artifacts
-first, wait for the CSVs to reach `Succeeded` and their CRDs to be established,
-then run `deploy`. If `deploy` runs before the operators are ready, it stops and
-points back to these artifacts.
+By default, Launch Kit does not install operators during `deploy`: apply the three
+artifacts first, wait for the CSVs to reach `Succeeded` and their CRDs to be
+established, then run `deploy`. If `deploy` runs before the operators are ready, it
+stops and points back to these artifacts.
+
+Alternatively, `deploy --install-operators` applies the generated install
+artifacts (Namespace, then OperatorGroup, then Subscription) and waits for the
+operators to become ready before continuing. The wait is bounded by
+`--deploy-timeout`; `--dry-run` previews the apply and skips the wait. Existing
+installations are reused rather than duplicated, since discovery adopts their
+Subscription and OperatorGroup names.
 
 When discovery finds an existing externally managed Subscription or OperatorGroup,
 it marks the generated install manifest for retention during clean. Offline

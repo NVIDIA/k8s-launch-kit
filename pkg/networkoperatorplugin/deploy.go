@@ -32,6 +32,7 @@ import (
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/preflight"
 	"github.com/nvidia/k8s-launch-kit/pkg/profiles"
 	"github.com/nvidia/k8s-launch-kit/pkg/ui"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/rest"
@@ -68,6 +69,11 @@ type DeployOptions struct {
 	// Helm-specific deploy preflight checks. Manifest apply and component/
 	// stray-resource preflight checks remain enabled.
 	SkipHelmChart bool
+	// InstallOperators opts into applying the generated OLM install artifacts
+	// (Namespace, OperatorGroup, Subscription) and waiting for the operators to
+	// become ready before the rest of the deploy. Off by default: install
+	// artifacts are excluded and the operators must already be installed.
+	InstallOperators bool
 	// RestConfig is required for Phase 0. When nil, Phase 0 is skipped
 	// (backward-compatible: lets users keep managing the chart out-of-band).
 	RestConfig *rest.Config
@@ -237,14 +243,17 @@ func applyBundleWithInstaller(ctx context.Context, kubeClient client.Client, art
 	if err != nil {
 		return pkgerrors.NewValidationError("invalid deployment artifacts", err, "Correct the generated manifests and rerun deploy")
 	}
-	if len(selected.operatorInstall) > 0 {
-		uiOutput.Info("Skipping %d operator-install artifact(s); deploy does not manage operator installation — apply them and wait for the operators to be Ready first.", len(selected.operatorInstall))
+	if len(selected.operatorInstall) > 0 && !opts.InstallOperators {
+		uiOutput.Info("Skipping %d operator-install artifact(s); deploy does not manage operator installation — apply them and wait for the operators to be Ready first, or pass --install-operators.", len(selected.operatorInstall))
 	}
 	if err := checkLiveIPPoolCIDRs(ctx, kubeClient, artifacts, opts.Config); err != nil {
 		return pkgerrors.NewValidationError(fmt.Sprintf("IPPool address collision check failed: %v", err), nil, "Choose non-overlapping subnets or correct cluster CIDR overrides and API access")
 	}
 	if err := checkBundleTargetScopes(ctx, kubeClient, artifacts, opts.Config); err != nil {
 		return pkgerrors.NewValidationError("invalid hardware target scope", err, "Correct selectors and worker inventory, or regenerate legacy artifacts")
+	}
+	if err := policy.installOperators(ctx, kubeClient, selected, opts); err != nil {
+		return err
 	}
 	if err := policy.checkPrerequisites(ctx, kubeClient, artifacts, opts.Config); err != nil {
 		return err
@@ -864,6 +873,64 @@ func applyUnstructured(ctx context.Context, c client.Client, obj *unstructured.U
 		opts = append(opts, client.DryRunAll)
 	}
 	return c.Apply(ctx, client.ApplyConfigurationFromUnstructured(obj), opts...)
+}
+
+// operatorReadyPollInterval is how often installOCPOperators re-checks operator
+// readiness while waiting for OLM to converge. A package var so tests can shorten it.
+var operatorReadyPollInterval = 5 * time.Second
+
+// checkOperatorsReady is the readiness probe used by the install wait, indirected
+// through a package var so tests can drive the wait loop without a live OLM.
+var checkOperatorsReady = CheckOCPOperators
+
+// installOCPOperators applies the generated OLM install artifacts and waits for the
+// operators to become ready. Artifacts are applied Namespace, then OperatorGroup,
+// then Subscription so an object never lands before its prerequisites. The wait
+// reuses CheckOCPOperators and is bounded by the deploy budget on ctx.
+func installOCPOperators(ctx context.Context, c client.Client, artifacts []*unstructured.Unstructured, opts DeployOptions, out ui.Output) error {
+	for _, kind := range []string{"Namespace", "OperatorGroup", "Subscription"} {
+		for _, obj := range artifacts {
+			if obj.GetKind() != kind {
+				continue
+			}
+			out.Info("Applying %s %s", obj.GetKind(), manifestLabel(obj, 0, 0))
+			if err := applyUnstructured(ctx, c, obj, opts.DryRun, hostplatform.OpenShift); err != nil {
+				return pkgerrors.NewDeploymentError(
+					fmt.Sprintf("apply %s %s", obj.GetKind(), obj.GetName()), err,
+					"Check OLM catalog availability and RBAC for the operator install artifacts, then retry")
+			}
+		}
+	}
+	if opts.DryRun {
+		out.Info("Dry-run: skipping operator readiness wait")
+		return nil
+	}
+	return waitForOCPOperatorsReady(ctx, c, opts.Config, out)
+}
+
+// waitForOCPOperatorsReady polls until every required operator reports Succeeded
+// with its API established, or the deploy budget on ctx expires.
+func waitForOCPOperatorsReady(ctx context.Context, c client.Client, cfg *config.LaunchKitConfig, out ui.Output) error {
+	out.Info("Waiting for operators to reach Succeeded...")
+	for {
+		lastErr := checkOperatorsReady(ctx, c, cfg, true)
+		if lastErr == nil {
+			out.Success("Operators installed and ready")
+			return nil
+		}
+		if apierrors.IsForbidden(lastErr) || apierrors.IsUnauthorized(lastErr) {
+			return pkgerrors.NewDeploymentError(
+				"cannot inspect operator readiness", lastErr,
+				"Grant read access to ClusterServiceVersions, Subscriptions and CustomResourceDefinitions, then retry")
+		}
+		select {
+		case <-ctx.Done():
+			return pkgerrors.NewDeploymentError(
+				"operators did not become ready before the deploy deadline", lastErr,
+				"Raise --deploy-timeout, verify the OLM catalog and InstallPlan approval, or install the operators manually")
+		case <-time.After(operatorReadyPollInterval):
+		}
+	}
 }
 
 // runHelmInstallPhaseWithInstaller performs Phase 0: install (or upgrade) the

@@ -89,6 +89,7 @@ func (deployRunner) Run(ctx context.Context, request DeployRequest) error {
 		LaunchKitVersion:  request.LaunchKitVersion,
 		DryRun:            request.DryRun,
 		OverwriteExisting: request.OverwriteExisting,
+		InstallOperators:  request.InstallOperators,
 		SkipHelmChart:     request.SkipNetworkOperatorHelm.Set && request.SkipNetworkOperatorHelm.Value,
 		RestConfig:        restConfig,
 	}
