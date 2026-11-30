@@ -98,6 +98,28 @@ var _ = ginkgo.Describe("OpenShift selected resource reconciliation", func() {
 		gomega.Expect(n).To(gomega.Equal(1))
 		gomega.Expect(c.Get(context.Background(), client.ObjectKeyFromObject(foreign), foreign)).To(gomega.Succeed())
 	})
+	ginkgo.It("rechecks and retries when a controller status write races the conditional delete", func() {
+		policy := ocpResourceObject("mellanox.com", "NicClusterPolicy", "", "selected", map[string]interface{}{"nvIpam": map[string]interface{}{"enableWebhook": false}})
+		var versions []string
+		c := interceptor.NewClient(ocpResourceTestClient(policy), interceptor.Funcs{Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			resolved := &client.DeleteOptions{}
+			resolved.ApplyOptions(opts)
+			versions = append(versions, *resolved.Preconditions.ResourceVersion)
+			if len(versions) == 1 {
+				live := policy.DeepCopy()
+				gomega.Expect(c.Get(ctx, client.ObjectKeyFromObject(live), live)).To(gomega.Succeed())
+				live.Object["status"] = map[string]interface{}{"state": "notReady"}
+				gomega.Expect(c.Update(ctx, live)).To(gomega.Succeed())
+				return apierrors.NewConflict(schema.GroupResource{Group: "mellanox.com", Resource: "nicclusterpolicies"}, obj.GetName(), errors.New("modified"))
+			}
+			return c.Delete(ctx, obj, opts...)
+		}})
+		n, err := deleteOCPRefs(context.Background(), c, []cleanObjectRef{ocpResourceRef(policy)}, time.Millisecond)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(n).To(gomega.Equal(1))
+		gomega.Expect(versions).To(gomega.HaveLen(2))
+		gomega.Expect(versions[1]).NotTo(gomega.Equal(versions[0]))
+	})
 	ginkgo.DescribeTable("refuses stale authorization immediately before deletion", func(change func(*unstructured.Unstructured, *cleanObjectRef), message string) {
 		policy := ocpResourceObject("mellanox.com", "NicNodePolicy", "", "selected", map[string]interface{}{"ofedDriver": map[string]interface{}{"image": "driver"}})
 		ref := ocpResourceRef(policy)
