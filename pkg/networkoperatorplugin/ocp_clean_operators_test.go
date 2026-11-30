@@ -13,6 +13,7 @@ import (
 	"github.com/onsi/ginkgo/v2"
 	"github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -92,6 +93,83 @@ var _ = ginkgo.Describe("OpenShift generated OLM teardown", func() {
 		gomega.Expect(c.Get(context.Background(), client.ObjectKeyFromObject(secret), &corev1.Secret{})).To(gomega.Succeed())
 		gomega.Expect(c.Get(context.Background(), client.ObjectKeyFromObject(namespace), &corev1.Namespace{})).To(gomega.Succeed())
 		gomega.Expect(artifacts.Files()).To(gomega.Equal(before))
+	})
+
+	ginkgo.It("finishes on retry an uninstall interrupted after its Subscription was deleted", func() {
+		cfg, artifacts, sub, csv, group := ocpOperatorCleanFixture()
+		interrupt := true
+		c := interceptor.NewClient(ocpOperatorCleanClient(sub, csv, group), interceptor.Funcs{Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			if interrupt && obj.GetObjectKind().GroupVersionKind().Kind == "ClusterServiceVersion" {
+				interrupt = false
+				return errors.New("interrupted")
+			}
+			return c.Delete(ctx, obj, opts...)
+		}})
+		opts := CleanOptions{PollInterval: time.Millisecond}
+		plan, err := prepareOCPCleanOperators(context.Background(), c, cfg, artifacts, "test-owner")
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		_, err = plan.execute(context.Background(), c, opts)
+		gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("interrupted")))
+		gomega.Expect(apierrors.IsNotFound(c.Get(context.Background(), client.ObjectKeyFromObject(sub), sub.DeepCopy()))).To(gomega.BeTrue())
+
+		plan, err = prepareOCPCleanOperators(context.Background(), c, cfg, artifacts, "test-owner")
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(plan.targets()).To(gomega.ContainElement(gomega.ContainSubstring("Uninstall managed Subscription")))
+		_, err = plan.execute(context.Background(), c, opts)
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(apierrors.IsNotFound(c.Get(context.Background(), client.ObjectKeyFromObject(csv), csv.DeepCopy()))).To(gomega.BeTrue())
+		gomega.Expect(apierrors.IsNotFound(c.Get(context.Background(), client.ObjectKeyFromObject(group), group.DeepCopy()))).To(gomega.BeTrue())
+	})
+
+	ginkgo.DescribeTable("refuses to claim a CSV that changed after approval", func(change func(*unstructured.Unstructured)) {
+		cfg, artifacts, sub, csv, group := ocpOperatorCleanFixture()
+		changed := false
+		c := interceptor.NewClient(ocpOperatorCleanClient(sub, csv, group), interceptor.Funcs{
+			Patch: func(ctx context.Context, c client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				if !changed && obj.GetObjectKind().GroupVersionKind().Kind == "ClusterServiceVersion" {
+					changed = true
+					live := csv.DeepCopy()
+					gomega.Expect(c.Get(ctx, client.ObjectKeyFromObject(live), live)).To(gomega.Succeed())
+					gomega.Expect(c.Delete(ctx, live)).To(gomega.Succeed())
+					live.SetResourceVersion("")
+					change(live)
+					gomega.Expect(c.Create(ctx, live)).To(gomega.Succeed())
+				}
+				return c.Patch(ctx, obj, patch, opts...)
+			},
+			Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error {
+				ginkgo.Fail("a changed CSV must stop the uninstall before any deletion")
+				return nil
+			},
+		})
+		plan, err := prepareOCPCleanOperators(context.Background(), c, cfg, artifacts, "test-owner")
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		_, err = plan.execute(context.Background(), c, CleanOptions{PollInterval: time.Millisecond})
+		gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring("changed after approval")))
+	},
+		ginkgo.Entry("replacement", func(obj *unstructured.Unstructured) { obj.SetUID("replacement") }),
+		ginkgo.Entry("claim by another deployment", func(obj *unstructured.Unstructured) {
+			annotations := obj.GetAnnotations()
+			annotations[ocpCleanOwnerAnnotation] = "another-deployment"
+			obj.SetAnnotations(annotations)
+		}),
+		ginkgo.Entry("label change", func(obj *unstructured.Unstructured) {
+			labels := obj.GetLabels()
+			labels["operators.coreos.com/another-package.operator-system"] = ""
+			obj.SetLabels(labels)
+		}),
+		ginkgo.Entry("new controller owner", func(obj *unstructured.Unstructured) {
+			obj.SetOwnerReferences([]metav1.OwnerReference{{APIVersion: "operators.coreos.com/v1", Kind: "Operator", Name: "foreign", UID: "foreign"}})
+		}))
+
+	ginkgo.It("claims a CSV without annotations atomically", func() {
+		_, _, _, csv, _ := ocpOperatorCleanFixture()
+		csv.SetAnnotations(nil)
+		c := ocpOperatorCleanClient(csv)
+		claimed, err := claimOCPCleanCSV(context.Background(), c, csv, "test-owner")
+		gomega.Expect(err).NotTo(gomega.HaveOccurred())
+		gomega.Expect(claimed.GetAnnotations()).To(gomega.Equal(map[string]string{ocpCleanOwnerAnnotation: "test-owner"}))
+		gomega.Expect(claimed.GetUID()).To(gomega.Equal(csv.GetUID()))
 	})
 
 	ginkgo.It("accepts older missing management metadata but retains ambiguous orphan CSVs after the Subscription disappeared", func() {

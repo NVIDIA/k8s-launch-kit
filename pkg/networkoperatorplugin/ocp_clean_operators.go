@@ -5,6 +5,7 @@ package networkoperatorplugin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -206,7 +208,8 @@ func prepareOCPCleanOperator(ctx context.Context, c client.Client, desired *unst
 		if csv.GetLabels()["olm.copiedFrom"] != "" || csv.GetAnnotations()["olm.copiedFrom"] != "" {
 			continue
 		}
-		if op.subscription == nil && labeled {
+		// An interrupted uninstall claims its CSVs before deleting the Subscription.
+		if op.subscription == nil && labeled && csv.GetAnnotations()[ocpCleanOwnerAnnotation] != desired.GetAnnotations()[ocpCleanOwnerAnnotation] {
 			return op, fmt.Sprintf("Retain CSV %s: its Subscription is absent; OLM package identity alone cannot establish that this bundle installed it", client.ObjectKeyFromObject(csv)), nil
 		}
 		if reason := ocpOperatorOwnership(desired, csv); reason != "" {
@@ -293,7 +296,7 @@ func (p *ocpCleanOperators) targets() []string {
 	}
 	lines := slices.Clone(p.retained)
 	for _, op := range p.operators {
-		if op.subscription == nil {
+		if op.subscription == nil && len(op.csvs) == 0 {
 			continue
 		}
 		lines = append(lines, "Uninstall managed Subscription "+client.ObjectKeyFromObject(op.desired).String()+" and its OLM CSVs after consumer teardown")
@@ -313,7 +316,7 @@ func (p *ocpCleanOperators) execute(ctx context.Context, c client.Client, opts C
 		opts.PollInterval = defaultCleanPollInterval
 	}
 	for _, op := range p.operators {
-		if op.subscription == nil {
+		if op.subscription == nil && len(op.csvs) == 0 {
 			continue
 		}
 		pkg, _, _ := unstructured.NestedString(op.desired.Object, "spec", "name")
@@ -336,6 +339,13 @@ func (p *ocpCleanOperators) execute(ctx context.Context, c client.Client, opts C
 		}
 		if !sameOCPOperatorTargets(op, current) {
 			return retained, fmt.Errorf("managed operator %s changed after planning; inspect cleanup again", client.ObjectKeyFromObject(op.desired))
+		}
+		for i, csv := range op.csvs {
+			claimed, err := claimOCPCleanCSV(ctx, c, csv, op.desired.GetAnnotations()[ocpCleanOwnerAnnotation])
+			if err != nil {
+				return retained, err
+			}
+			op.csvs[i] = claimed
 		}
 		if op.subscription != nil {
 			if err := deleteOCPOperatorObject(ctx, c, op.subscription, opts); err != nil {
@@ -392,6 +402,34 @@ func (p *ocpCleanOperators) execute(ctx context.Context, c client.Client, opts C
 		}
 	}
 	return retained, nil
+}
+
+// JSON Patch tests bind the claim to every field the deletion checks, so a
+// replaced, re-claimed or changed CSV is refused; status writes do not conflict.
+// A test against null asserts that the field is still absent.
+func claimOCPCleanCSV(ctx context.Context, c client.Client, csv *unstructured.Unstructured, owner string) (*unstructured.Unstructured, error) {
+	ops := []map[string]interface{}{{"op": "test", "path": "/metadata/uid", "value": csv.GetUID()}}
+	for _, field := range []string{"labels", "annotations", "ownerReferences"} {
+		value, _, _ := unstructured.NestedFieldNoCopy(csv.Object, "metadata", field)
+		ops = append(ops, map[string]interface{}{"op": "test", "path": "/metadata/" + field, "value": value})
+	}
+	ops = append(ops, map[string]interface{}{"op": "test", "path": "/spec", "value": csv.Object["spec"]})
+	if len(csv.GetAnnotations()) == 0 {
+		ops = append(ops, map[string]interface{}{"op": "add", "path": "/metadata/annotations", "value": map[string]string{ocpCleanOwnerAnnotation: owner}})
+	} else {
+		ops = append(ops, map[string]interface{}{"op": "add", "path": "/metadata/annotations/" + strings.ReplaceAll(strings.ReplaceAll(ocpCleanOwnerAnnotation, "~", "~0"), "/", "~1"), "value": owner})
+	}
+	patch, err := json.Marshal(ops)
+	if err != nil {
+		return nil, err
+	}
+	claimed := csv.DeepCopy()
+	if err := c.Patch(ctx, claimed, client.RawPatch(types.JSONPatchType, patch)); apierrors.IsNotFound(err) {
+		return csv, nil
+	} else if err != nil {
+		return nil, fmt.Errorf("claim CSV %s before uninstall; it changed after approval, inspect cleanup again: %w", client.ObjectKeyFromObject(csv), err)
+	}
+	return claimed, nil
 }
 
 func sameOCPOperatorTargets(before, after ocpCleanOperator) bool {
