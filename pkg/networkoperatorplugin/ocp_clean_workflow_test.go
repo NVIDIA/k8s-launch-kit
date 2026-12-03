@@ -77,7 +77,7 @@ var _ = ginkgo.Describe("OpenShift bundle cleanup workflow", func() {
 			gomega.Expect(err).NotTo(gomega.HaveOccurred())
 			if run == 0 {
 				gomega.Expect(result.CustomResourcesDeleted).To(gomega.Equal(3))
-				gomega.Expect(writes).To(gomega.Equal([]string{network.GetName(), pool.GetName(), root.GetName(), cm.Name, sub.GetName(), csv.GetName(), group.GetName()}))
+				gomega.Expect(writes).To(gomega.Equal([]string{network.GetName(), pool.GetName(), root.GetName(), cm.Name, csv.GetName(), sub.GetName(), csv.GetName(), group.GetName()}))
 			} else {
 				gomega.Expect(result.CustomResourcesDeleted).To(gomega.BeZero())
 				gomega.Expect(writes).To(gomega.BeEmpty())
