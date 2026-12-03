@@ -56,13 +56,47 @@ func TestVRPoolsAddressBothNICsPerRail(t *testing.T) {
 				second := nic*128 + rail*32
 				require.Equal(t, fmt.Sprintf("rail-%d-nic-%d", rail, nic), pool.Name)
 				require.Equal(t, fmt.Sprintf("240.%d.0.0/11", second), pool.CIDR)
-				require.Equal(t, []string{pool.CIDR, "240.0.0.0/8"}, pool.Routes)
+				// RA3.1 routes cross-rail traffic only to the pool's own NIC /9.
+				require.Equal(t, []string{pool.CIDR, fmt.Sprintf("240.%d.0.0/9", nic*128)}, pool.Routes)
+				require.NotContains(t, pool.Routes, "240.0.0.0/8")
 				require.Equal(t, 31, pool.PerNodeNetworkPrefix)
 				require.Equal(t, []PerNodeExclusion{{StartIndex: 1, EndIndex: 1}}, pool.PerNodeExclusions)
 				require.Equal(t, []StaticAllocation{
 					{NodeName: "worker-1", Prefix: fmt.Sprintf("240.%d.0.2/31", second), Gateway: fmt.Sprintf("240.%d.0.3", second)},
 					{NodeName: "worker-2", Prefix: fmt.Sprintf("240.%d.0.4/31", second), Gateway: fmt.Sprintf("240.%d.0.5", second)},
 				}, pool.StaticAllocations)
+			}
+		})
+	}
+}
+
+func TestVRCrossRailRouteIsOwnNICSoftwarePlane(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		ra    string
+		first int
+		want  [2]string // cross-rail route of NIC 0 and NIC 1
+	}{
+		{"RA3.1 site 0", "RA3.1", 0, [2]string{"240.0.0.0/9", "240.128.0.0/9"}},
+		{"RA3.1 default first octet", "RA3.1", 240, [2]string{"240.0.0.0/9", "240.128.0.0/9"}},
+		{"RA3.1 site 1", "RA3.1", 241, [2]string{"241.0.0.0/9", "241.128.0.0/9"}},
+		{"RA3.1 site 15", "RA3.1", 255, [2]string{"255.0.0.0/9", "255.128.0.0/9"}},
+		{"RA2.4 keeps site-wide /8", "RA2.4", 241, [2]string{"241.0.0.0/8", "241.0.0.0/8"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, group := vrAddressConfig(t, vrTopologyForTest(t))
+			cfg.Profile.SpectrumX.SPCXVersion = tc.ra
+			cfg.Profile.SpectrumX.HostFirstOctet = tc.first
+			pools, err := BuildCIDRPools(cfg, group)
+			require.NoError(t, err)
+			require.Len(t, pools, 8)
+			for i, pool := range pools {
+				rail, nic := i/2, i%2
+				// The gateway and the within-rail /11 route are unchanged.
+				require.Len(t, pool.Routes, 2, "pool %s", pool.Name)
+				require.Equal(t, pool.CIDR, pool.Routes[0], "pool %s", pool.Name)
+				require.Equal(t, tc.want[nic], pool.Routes[1], "pool %s rail %d", pool.Name, rail)
+				require.Equal(t, fmt.Sprintf("%d.%d.0.3", max(tc.first, 240), nic*128+rail*32), pool.StaticAllocations[0].Gateway)
 			}
 		})
 	}
