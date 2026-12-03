@@ -149,7 +149,7 @@ SHALL retain the CX9 four-plane fallback; defaults do not qualify a fabric recip
 #### Scenario: VR address coordinates
 
 - **WHEN** VR topology provides explicit host indices and all eight planes of each rail
-- **THEN** generation allocates a distinct NIC-index-aware /31 per NIC per worker with matching /11 and /8 routes; missing planes, conflicting coordinates, duplicated switch ports, and unsupported address modes are rejected before output replacement.
+- **THEN** generation allocates a distinct NIC-index-aware /31 per NIC per worker with a matching /11 route plus a cross-rail route (RA3.1: the /9 of the pool's NIC ID, `S.0.0.0/9` for NIC 0 and `S.128.0.0/9` for NIC 1; RA2.4: the site-wide /8); missing planes, conflicting coordinates, duplicated switch ports, and unsupported address modes are rejected before output replacement.
 
 #### Scenario: Stale VR rail inventory
 
