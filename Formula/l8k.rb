@@ -11,7 +11,7 @@ class L8k < Formula
   on_macos do
     if Hardware::CPU.intel?
       url "https://github.com/NVIDIA/k8s-launch-kit/releases/download/v27.1.0-beta.1/l8k_27.1.0-beta.1_darwin_amd64.tar.gz"
-      sha256 "abc0059bce907691d87887e85caea61bc445398db0a1a4016196c44c3aa1ecf9"
+      sha256 "630757b67b46370482ebc89b95443ebf9228b6ea601588f368ae794659827cd7"
 
       define_method(:install) do
         bin.install "l8k"
@@ -21,7 +21,7 @@ class L8k < Formula
     end
     if Hardware::CPU.arm?
       url "https://github.com/NVIDIA/k8s-launch-kit/releases/download/v27.1.0-beta.1/l8k_27.1.0-beta.1_darwin_arm64.tar.gz"
-      sha256 "c1ed0e20c283d06c5ffffe63a37a8ae6672fe0dbd9b7c248dac08c30b44cebab"
+      sha256 "7129e8a47f3671d16e6276f9c3d5c1739007df52fddc325d1bce6cdb1e007768"
 
       define_method(:install) do
         bin.install "l8k"
@@ -34,7 +34,7 @@ class L8k < Formula
   on_linux do
     if Hardware::CPU.intel? && Hardware::CPU.is_64_bit?
       url "https://github.com/NVIDIA/k8s-launch-kit/releases/download/v27.1.0-beta.1/l8k_27.1.0-beta.1_linux_amd64.tar.gz"
-      sha256 "5c11ecb8e7f4db980b25dce95c513dce5edb6d8bc4ccce7d0b1b5e80744ee851"
+      sha256 "d3cb50a48211373b4ff438cedfdb9d09985b3d42bf3339a49097d3b7bda7fff9"
       define_method(:install) do
         bin.install "l8k"
         (share/"l8k").install "profiles"
@@ -43,7 +43,7 @@ class L8k < Formula
     end
     if Hardware::CPU.arm? && Hardware::CPU.is_64_bit?
       url "https://github.com/NVIDIA/k8s-launch-kit/releases/download/v27.1.0-beta.1/l8k_27.1.0-beta.1_linux_arm64.tar.gz"
-      sha256 "29bf518b5f5ad768cc25905e0d4a186656ae276ec1300972f87df538aa94b83c"
+      sha256 "d2bbc6a6a263f619afa6bcd3dac3e856bf38eb08f34f92936d17f9ae8e52e940"
       define_method(:install) do
         bin.install "l8k"
         (share/"l8k").install "profiles"
