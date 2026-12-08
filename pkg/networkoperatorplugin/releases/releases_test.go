@@ -26,7 +26,7 @@ import (
 )
 
 func TestLookupRelease_Known(t *testing.T) {
-	for _, key := range []string{"26.1", "26.4", "26.7", "26.10"} {
+	for _, key := range []string{"26.1", "26.4", "26.7", "26.10", "27.1"} {
 		r, ok := LookupRelease(key)
 		require.True(t, ok, "expected catalog entry for %q", key)
 		assert.NotEmpty(t, r.NetworkOperator.Version, "key %s: networkOperator.version", key)
@@ -63,7 +63,7 @@ func TestLookupRelease_ArtifactDestinationsMatchVersion(t *testing.T) {
 }
 
 func TestLookupRelease_XPlaneArtifactsAreIndependent(t *testing.T) {
-	for _, key := range []string{"26.4", "26.7", "26.10"} {
+	for _, key := range []string{"26.4", "26.7", "26.10", "27.1"} {
 		r, ok := LookupRelease(key)
 		require.True(t, ok, "expected catalog entry for %q", key)
 		assert.NotEmpty(t, r.XPlane.Repository, "key %s: xPlane.repository", key)
@@ -100,6 +100,7 @@ func TestSupportedReleases_SortedAndContainsKnownKeys(t *testing.T) {
 	assert.Contains(t, got, "26.4")
 	assert.Contains(t, got, "26.7")
 	assert.Contains(t, got, "26.10")
+	assert.Contains(t, got, "27.1")
 
 	// Ensure numeric version order; string order places 26.10 before 26.7.
 	for i := 1; i < len(got); i++ {
