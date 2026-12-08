@@ -85,7 +85,7 @@ deps:
 	$(GOMOD) tidy
 
 # CI supplies this environment variable from the reusable workflow.
-GOLANGCILINT_VERSION ?= v2.14.0
+GOLANGCILINT_VERSION ?= v2.15.0
 GOLANGCI_LINT = $(CURDIR)/bin/golangci-lint-$(GOLANGCILINT_VERSION)
 
 ## Run linter
@@ -96,7 +96,8 @@ lint: install-lint
 install-lint: $(GOLANGCI_LINT)
 $(GOLANGCI_LINT):
 	mkdir -p $(CURDIR)/bin
-	GOBIN=$(CURDIR)/bin go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCILINT_VERSION)
+	# Build with the toolchain selected by go.mod so the linter is never older than the targeted Go version.
+	GOTOOLCHAIN=$$(go env GOVERSION) GOBIN=$(CURDIR)/bin go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCILINT_VERSION)
 	mv $(CURDIR)/bin/golangci-lint $(GOLANGCI_LINT)
 
 ## Run linter with installation check

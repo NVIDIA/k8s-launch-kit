@@ -1,6 +1,6 @@
 module github.com/nvidia/k8s-launch-kit
 
-go 1.26.2
+go 1.27.4
 
 require (
 	github.com/Masterminds/semver/v3 v3.5.0
