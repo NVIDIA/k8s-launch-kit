@@ -568,7 +568,11 @@ zero-based host `attributes.host_index`; AIR uses its parsed host ordinal.
 VR IPv4 defaults to site-zero `240.0.0.0/8`, with NIC(1), rail(2), POD(5),
 SU(7), host(8), peer(1) bits after the first octet. Eight-plane POD is always
 zero and host index is at most 251. Pools are per NIC/rail /11, allocations
-are /31 with even host and odd gateway, and routes cover /11 and /8.
+are /31 with even host and odd gateway. Each pool routes its own /11 plus a
+cross-rail route. RA3.1 routes cross-rail only to the pool's own software plane,
+the /9 of its NIC ID (`S.0.0.0/9` for NIC 0, `S.128.0.0/9` for NIC 1, where `S` is
+the site's first octet, 240 plus the site ID), not the site-wide /8; the gateway
+is unchanged. RA2.4 keeps the site-wide /8.
 VR IPv6 uses `fd02:000S:NRPP:UUHH::peer/64`: site nibble `S`, NIC nibble
 `N`, rail nibble `R`, POD byte `PP`, SU byte `UU`, and host byte `HH`.
 `profile.spectrumX.ipv6SiteID` selects site 0..15 (default 0; YAML-only).
