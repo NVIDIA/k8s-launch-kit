@@ -8,6 +8,7 @@ l8k
 l8k-*
 launch-kubernetes
 launch-kubernetes-*
+bin/
 
 # Test binary, built with `go test -c`
 *.test

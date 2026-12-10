@@ -44,11 +44,15 @@ copyright: addlicense
 # Install go-licenses tool locally
 .PHONY: go-licenses
 go-licenses: $(BIN_DIR)
-	@if [ ! -f "$(GO_LICENSES)" ]; then \
-		echo "Installing go-licenses to $(GO_LICENSES)..."; \
-		GOBIN=$(abspath $(BIN_DIR)) go install github.com/google/go-licenses@$(GO_LICENSES_VERSION); \
+	@# go-licenses must be built with the toolchain it runs under, otherwise it cannot
+	@# resolve standard library packages. Rebuild a cached binary built with a different Go.
+	@toolchain=$$(go env GOVERSION); \
+	built_with=$$(go version "$(GO_LICENSES)" 2>/dev/null | awk '{print $$2}'); \
+	if [ "$$built_with" != "$$toolchain" ]; then \
+		echo "Installing go-licenses to $(GO_LICENSES) (toolchain $$toolchain)..."; \
+		GOTOOLCHAIN=$$toolchain GOBIN=$(abspath $(BIN_DIR)) go install github.com/google/go-licenses@$(GO_LICENSES_VERSION); \
 	else \
-		echo "go-licenses already installed at $(GO_LICENSES)"; \
+		echo "go-licenses already installed at $(GO_LICENSES) (built with $$built_with)"; \
 	fi
 
 # Generate THIRD_PARTY_NOTICES from go-licenses
