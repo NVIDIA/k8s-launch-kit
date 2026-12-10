@@ -579,6 +579,21 @@ ranges. Standalone `validate` is not a replacement for this deployment guard.
 
 When multirail is enabled, Launch Kit adds rail suffixes to generated resource and network names.
 
+Set `sriov.ethernetMtu` or `sriov.infinibandMtu` to `0` to omit
+`SriovNetworkNodePolicy.spec.mtu` for that fabric. This applies to the standard
+SR-IOV profiles on Kubernetes and OpenShift, in single-rail and multirail
+configurations. Positive values request that MTU. Launch Kit rejects negative
+values.
+
+Omitted and blank values use the defaults of `9000` for Ethernet and `4000`
+for InfiniBand. To stop requesting an MTU, explicitly set the field to `0`,
+regenerate the manifests, and apply the updated policies. Verify that the live
+policy no longer carries the old MTU, especially if another field manager owns it.
+
+Before requesting an InfiniBand MTU, confirm that every selected rail supports
+it. Discovery does not record the fabric MTU limit. An unsupported IPoIB MTU can
+cause repeated SR-IOV node drains.
+
 ## NIC Configuration And Naming
 
 ```yaml

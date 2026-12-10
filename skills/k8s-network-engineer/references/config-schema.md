@@ -138,8 +138,8 @@ SR-IOV device plugin and network policy settings.
 
 | Field          | Type   | Default           | Description                                      |
 |----------------|--------|-------------------|--------------------------------------------------|
-| `ethernetMtu`  | int    | `9000`            | MTU for Ethernet SR-IOV VFs (jumbo frames)       |
-| `infinibandMtu`| int    | `4000`            | MTU for InfiniBand SR-IOV VFs                    |
+| `ethernetMtu`  | int    | `9000`            | MTU for Ethernet SR-IOV VFs. Zero omits policy MTU|
+| `infinibandMtu`| int    | `4000`            | Omit policy MTU at zero; positive IPoIB MTU requires fabric compatibility |
 | `numVfs`       | int    | `8`               | Number of Virtual Functions to create per PF     |
 | `priority`     | int    | `90`              | SriovNetworkNodePolicy priority (higher = more specific) |
 | `resourceName` | string | `sriov_resource`  | SR-IOV device plugin resource name               |

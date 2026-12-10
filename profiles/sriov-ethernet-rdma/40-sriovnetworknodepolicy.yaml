@@ -9,7 +9,9 @@ metadata:
   namespace: "{{$.NetworkOperator.Namespace}}"
 spec:
   deviceType: netdevice
+  {{- if gt $.Sriov.EthernetMtu 0 }}
   mtu: {{$.Sriov.EthernetMtu}}
+  {{- end }}
   {{- if $.ClusterConfig.NodeSelector }}
   nodeSelector:
     {{- range $key, $value := $.ClusterConfig.NodeSelector }}
@@ -47,7 +49,9 @@ metadata:
   namespace: "{{.NetworkOperator.Namespace}}"
 spec:
   deviceType: netdevice
+  {{- if gt .Sriov.EthernetMtu 0 }}
   mtu: {{.Sriov.EthernetMtu}}
+  {{- end }}
   {{- if $.ClusterConfig.NodeSelector }}
   nodeSelector:
     {{- range $key, $value := $.ClusterConfig.NodeSelector }}

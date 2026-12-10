@@ -70,6 +70,44 @@ clusterConfig:
 	assert.Equal(t, "infiniband", input.Config.Profile.Fabric, "input must remain unchanged")
 }
 
+func TestResolveSRIOVMTU(t *testing.T) {
+	for _, testCase := range []struct {
+		name, source, errorField string
+		ethernet, infiniband     int
+	}{
+		{name: "omitted", source: "sriov: {}", ethernet: 9000, infiniband: 4000},
+		{name: "null", source: "sriov: {ethernetMtu: null, infinibandMtu: null}", ethernet: 9000, infiniband: 4000},
+		{name: "Ethernet zero, InfiniBand default", source: "sriov: {ethernetMtu: 0}", infiniband: 4000},
+		{name: "InfiniBand zero, Ethernet default", source: "sriov: {infinibandMtu: 0}", ethernet: 9000},
+		{name: "explicit zero", source: "sriov: {ethernetMtu: 0, infinibandMtu: 0}"},
+		{name: "explicit values", source: "sriov: {ethernetMtu: 1500, infinibandMtu: 2044}", ethernet: 1500, infiniband: 2044},
+		{name: "negative Ethernet", source: "sriov: {ethernetMtu: -1}", errorField: "sriov.ethernetMtu"},
+		{name: "negative InfiniBand", source: "sriov: {infinibandMtu: -1}", errorField: "sriov.infinibandMtu"},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			input, err := config.DecodeInput([]byte(testCase.source), "user.yaml")
+			require.NoError(t, err)
+			result, err := Resolve(Request{Input: input, ApplyHardwareDefaults: true, ValidateReady: true})
+			if testCase.errorField != "" {
+				require.ErrorContains(t, err, testCase.errorField+" must be non-negative")
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, testCase.ethernet, result.Config.Sriov.EthernetMtu)
+			require.Equal(t, testCase.infiniband, result.Config.Sriov.InfinibandMtu)
+
+			saved, err := config.MarshalConfigWithComments(result.Config, config.DefaultConfigYAML(), "")
+			require.NoError(t, err)
+			reloaded, err := config.DecodeInput(saved, "resolved.yaml")
+			require.NoError(t, err)
+			require.True(t, reloaded.Present.Has("sriov.ethernetMtu"))
+			require.True(t, reloaded.Present.Has("sriov.infinibandMtu"))
+			require.Equal(t, testCase.ethernet, reloaded.Config.Sriov.EthernetMtu)
+			require.Equal(t, testCase.infiniband, reloaded.Config.Sriov.InfinibandMtu)
+		})
+	}
+}
+
 func TestResolveFlavorCLIOverridesYAMLAndAppliesOperatorDefaults(t *testing.T) {
 	input, err := config.DecodeInput([]byte(`flavor: k8s
 sriov:
