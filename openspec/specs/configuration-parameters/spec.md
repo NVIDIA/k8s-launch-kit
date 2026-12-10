@@ -31,8 +31,13 @@ Resolution SHALL apply canonical defaults, hardware defaults, user YAML and expl
 
 #### Scenario: Override repairs input
 
-- **WHEN** a supported explicit override replaces an otherwise invalid source value
+- **WHEN** a supported explicit override replaces a well-typed source value outside its allowed domain
 - **THEN** validation evaluates the resulting effective value.
+
+#### Scenario: Malformed Host field
+
+- **WHEN** a field inside a known Host section is misspelled or has an incompatible YAML type
+- **THEN** the raw config loader identifies the offending field before resolution. Unknown top-level extension sections and omitted optional fields remain accepted.
 
 ### Requirement: Normalization and consumer wiring
 

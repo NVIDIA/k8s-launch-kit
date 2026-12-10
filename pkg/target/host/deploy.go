@@ -107,8 +107,7 @@ func (deployRunner) Run(ctx context.Context, request DeployRequest) error {
 	})
 	if cfgErr != nil {
 		return apperrors.NewValidationError(
-			"failed to load user config",
-			cfgErr,
+			cfgErr.Error(), nil,
 			"Verify the YAML is parseable and networkOperator.selectedRelease is set to a supported MAJOR.MINOR (e.g. 26.4), or re-run `l8k discover`",
 		)
 	}

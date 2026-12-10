@@ -40,6 +40,9 @@ func (l *Launcher) executeGeneration(configPath string) error {
 	l.foundProfiles = nil
 	input, err := config.LoadInput(configPath, l.logger)
 	if err != nil {
+		if errors.Is(err, config.ErrInvalidInput) {
+			return apperrors.NewValidationError(err.Error(), nil, "Check the field names and YAML values in the configuration file")
+		}
 		return fmt.Errorf("failed to load full config: %w", err)
 	}
 	fullConfig := input.Config

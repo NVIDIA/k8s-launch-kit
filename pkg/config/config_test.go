@@ -117,8 +117,29 @@ func TestSanitizeIdentifierBoundsLongValues(t *testing.T) {
 	assert.Equal(t, got, SanitizeIdentifier(input), "shortening must be deterministic")
 }
 
+func TestHistoricalHostFieldsAndPlainMapKeys(t *testing.T) {
+	source := "on: {site: lab}\nsriov: {mtu: 9000}\nclusterConfig: [{productType: ConnectX, nodeSelector: {on: true, 123: host}}]\n"
+	input, err := DecodeInput([]byte(source), "historical.yaml")
+	require.NoError(t, err)
+	require.Len(t, input.Config.ClusterConfig, 1)
+	assert.Equal(t, map[string]string{"on": "true", "123": "host"}, input.Config.ClusterConfig[0].NodeSelector)
+	for _, bad := range []string{"sriov: {mtu: 8.5}", "clusterConfig: [{productType: [ConnectX]}]", "clusterConfig: [{pfs: [{deviceID: 8.5}]}]"} {
+		_, err := DecodeInput([]byte(bad), "historical.yaml")
+		require.Error(t, err)
+	}
+}
+
 func TestLoadFullConfig(t *testing.T) {
 	logger := logr.Discard()
+
+	t.Run("preserves an explicit namespace inherited from a YAML merge", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "host.yaml")
+		source := "x-defaults: &defaults {sriov: {operatorNamespace: openshift-sriov-network-operator}}\n<<: *defaults\nsriov: {numVfs: 8}\n"
+		require.NoError(t, os.WriteFile(path, []byte(source), 0o600))
+		cfg, err := LoadFullConfig(path, logger)
+		require.NoError(t, err)
+		require.Equal(t, DefaultSriovOperatorNamespace, cfg.Sriov.OperatorNamespace)
+	})
 
 	t.Run("load NV-IPAM per-node block size", func(t *testing.T) {
 		configPath := filepath.Join(t.TempDir(), "cluster-config.yaml")
@@ -252,6 +273,13 @@ validation:
 		assert.Equal(t, RoutingSourceBased, cfg.Profile.Routing)
 		require.NotNil(t, cfg.Validation)
 		assert.False(t, cfg.Validation.GPUDirect.Enabled)
+	})
+
+	t.Run("reject misspelled field before applying defaults", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		require.NoError(t, os.WriteFile(path, []byte("sriov: {numVsf: 16}\n"), 0o600))
+		_, err := LoadFullConfig(path, logger)
+		require.ErrorContains(t, err, "sriov.numVsf")
 	})
 
 	t.Run("load invalid YAML config", func(t *testing.T) {

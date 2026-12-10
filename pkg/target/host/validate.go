@@ -194,6 +194,9 @@ func (runner validateRunner) Run(operationContext context.Context, request Valid
 	userOwnedCfgPath := UserConfigPathBeforeDefaults(configInput)
 	cfg, loadedCfgPath, cfgErr := LoadUserConfig(configInput, validationOptions(request))
 	cfgPath = loadedCfgPath
+	if errors.Is(cfgErr, config.ErrInvalidInput) {
+		return exitWithReport(apperrors.NewValidationError(cfgErr.Error(), nil, "Check the selected Host configuration file"))
+	}
 	if request.Flavor == config.FlavorOCP && cfg == nil {
 		return exitWithReport(apperrors.NewValidationError("OpenShift validation requires a cluster config", nil,
 			"Pass --user-config with flavor: ocp and operator namespaces"))

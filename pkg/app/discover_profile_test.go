@@ -14,6 +14,7 @@ import (
 
 	"github.com/nvidia/k8s-launch-kit/pkg/assets"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
+	apperrors "github.com/nvidia/k8s-launch-kit/pkg/errors"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin"
 	"github.com/nvidia/k8s-launch-kit/pkg/options"
 	"github.com/nvidia/k8s-launch-kit/pkg/resolve"
@@ -70,6 +71,28 @@ func newProfileDiscoveryLauncher(opts options.Options, groups []config.ClusterCo
 	launcher.ui = ui.NewSilent()
 	launcher.plugins[networkoperatorplugin.PluginName] = &fakeProfileDiscoveryPlugin{groups: groups}
 	return launcher
+}
+
+func TestInvalidHostFieldFailsBeforeDiscoveryOrGeneration(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "cluster-config.yaml")
+	source := []byte("sriov: {numVsf: 16}\n")
+	require.NoError(t, os.WriteFile(path, source, 0o600))
+	output := filepath.Join(dir, "deployment")
+	launcher := newProfileDiscoveryLauncher(options.Options{UserConfig: path, SaveDeploymentFiles: output}, nil)
+	launcher.plugins[networkoperatorplugin.PluginName].(*fakeProfileDiscoveryPlugin).mutateConfig = func(*config.LaunchKitConfig) {
+		t.Fatal("invalid seed reached the discovery plugin")
+	}
+	for _, err := range []error{launcher.discoverClusterConfig(), launcher.executeGeneration(path)} {
+		var structured *apperrors.StructuredError
+		require.ErrorAs(t, err, &structured)
+		assert.Equal(t, apperrors.ExitValidation, structured.ExitCode)
+		assert.Contains(t, structured.Message, "sriov.numVsf")
+	}
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.Equal(t, source, data)
+	assert.NoDirExists(t, output)
 }
 
 func TestDiscoverFreshConfigIgnoresReferenceProfile(t *testing.T) {

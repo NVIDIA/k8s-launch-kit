@@ -13,6 +13,10 @@ metadata:
 
 Understand, create, or edit l8k configuration files.
 
+Host config files accept partial sections. Use the documented field names and
+types inside each section, and put site-specific metadata in a separate
+top-level section. See the [configuration reference](../../docs/reference/configuration.md).
+
 Desired `networkOperator.secondaryNetwork.multus` and `.cniPlugins` each
 accept auto/managed/external (empty/omitted/null means auto). Discovery writes
 `discoveredSecondaryNetwork` evidence without replacing desired policy. Multus
