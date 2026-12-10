@@ -1037,6 +1037,9 @@ func (p *NetworkOperatorPlugin) GenerateProfileDeploymentFiles(profile *profiles
 	if err := config.ValidateSecondaryNetworkConfig(cfg); err != nil {
 		return nil, err
 	}
+	if err := config.ValidateSriovMTU(cfg.Sriov); err != nil {
+		return nil, err
+	}
 	if err := config.ValidateClusterConfigIdentifiers(cfg.ClusterConfig); err != nil {
 		return nil, err
 	}

@@ -418,6 +418,20 @@ type SriovConfig struct {
 	NetworkName       string `yaml:"networkName"`
 }
 
+// ValidateSriovMTU accepts zero to omit a policy MTU and positive values to set it.
+func ValidateSriovMTU(cfg *SriovConfig) error {
+	if cfg == nil {
+		return nil
+	}
+	if cfg.EthernetMtu < 0 {
+		return fmt.Errorf("sriov.ethernetMtu must be non-negative, got %d", cfg.EthernetMtu)
+	}
+	if cfg.InfinibandMtu < 0 {
+		return fmt.Errorf("sriov.infinibandMtu must be non-negative, got %d", cfg.InfinibandMtu)
+	}
+	return nil
+}
+
 type SpectrumXConfig struct {
 	// OVSConfig overrides ovs-vswitchd other_config entries for RA2.4 and RA3.1.
 	OVSConfig   map[string]string                   `yaml:"ovsConfig,omitempty"`

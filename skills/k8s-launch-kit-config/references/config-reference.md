@@ -198,11 +198,13 @@ nvIpam:
 sriov:
   # int | default: 9000
   # MTU for Ethernet SR-IOV virtual functions.
-  # 9000 = jumbo frames (recommended for GPU workloads).
+  # Set to 0 to omit MTU from Ethernet SR-IOV node policies.
   ethernetMtu: 9000
 
   # int | default: 4000
-  # MTU for InfiniBand SR-IOV virtual functions.
+  # Set to 0 to omit MTU from InfiniBand SR-IOV node policies.
+  # A positive IPoIB MTU must be supported by every selected rail.
+  # Discovery does not record the fabric MTU limit for validation.
   infinibandMtu: 4000
 
   # int | default: 8

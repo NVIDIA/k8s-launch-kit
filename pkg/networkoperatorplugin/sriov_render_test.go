@@ -25,6 +25,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nvidia/k8s-launch-kit/pkg/bundle"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
 	"github.com/nvidia/k8s-launch-kit/pkg/profiles"
 	"github.com/stretchr/testify/require"
@@ -95,6 +96,95 @@ func renderSRIOVWithNamespaces(t *testing.T, dir, fabric, networkTemplate string
 	rendered, err := plugin.GenerateProfileDeploymentFiles(loadSRIOVProfile(t, dir, fabric, networkTemplate), cfg)
 	require.NoError(t, err)
 	return rendered
+}
+
+func TestSRIOVMTURendering(t *testing.T) {
+	inventory, err := config.LoadFullConfig(filepath.Join("testdata", "grouping", "mixed-same-type.yaml"), ctrllog.Log)
+	require.NoError(t, err)
+	require.NotEmpty(t, inventory.ClusterConfig)
+	group := inventory.ClusterConfig[0]
+	railCount := 0
+	for _, pf := range group.PFs {
+		if pf.Traffic == "east-west" {
+			railCount++
+		}
+	}
+	require.Positive(t, railCount)
+
+	for _, fabric := range []struct {
+		name, profile, linkType string
+		mtu                     int
+	}{
+		{name: "ethernet", profile: "sriov-ethernet-rdma", linkType: "ETH", mtu: 9000},
+		{name: "infiniband", profile: "sriov-ib-rdma", linkType: "IB", mtu: 4000},
+	} {
+		for _, flavor := range []string{config.FlavorK8s, config.FlavorOCP} {
+			for _, multirail := range []bool{false, true} {
+				for _, mtu := range []int{0, fabric.mtu} {
+					t.Run(fmt.Sprintf("%s/%s/multirail=%t/mtu=%d", fabric.name, flavor, multirail, mtu), func(t *testing.T) {
+						cfg, err := config.DefaultLaunchKitConfig()
+						require.NoError(t, err)
+						cfg.Flavor = flavor
+						require.NoError(t, config.ApplyFlavorDefaults(cfg))
+						cfg.Profile = &config.Profile{Fabric: fabric.name, Deployment: "sriov", Multirail: multirail}
+						// Give the other fabric a different MTU to detect a wrong field reference.
+						cfg.Sriov.EthernetMtu = 1500
+						cfg.Sriov.InfinibandMtu = 2044
+						if fabric.name == "ethernet" {
+							cfg.Sriov.EthernetMtu = mtu
+						} else {
+							cfg.Sriov.InfinibandMtu = mtu
+						}
+						cfg.ClusterConfig = []config.ClusterConfig{group}
+						cfg.NicConfigurationOperator.DeployNicInterfaceNameTemplate = false
+						profileName := fabric.profile
+						namespace := cfg.NetworkOperator.Namespace
+						if flavor == config.FlavorOCP {
+							profileName += "-ocp"
+							namespace = cfg.Sriov.OperatorNamespace
+						}
+						policyCount := 1
+						if multirail {
+							policyCount = railCount
+						}
+						requireSRIOVPolicyMTU(t, cfg, profileName, namespace, fabric.linkType, mtu, policyCount)
+					})
+				}
+			}
+		}
+	}
+}
+
+func requireSRIOVPolicyMTU(t *testing.T, cfg *config.LaunchKitConfig, profileName, namespace, linkType string, mtu, policyCount int) {
+	t.Helper()
+	rendered, err := (&NetworkOperatorPlugin{}).GenerateProfileDeploymentFiles(loadProfileFromDir(t, profileName), cfg)
+	require.NoError(t, err)
+	files := make([]bundle.File, 0, len(rendered))
+	for name, content := range rendered {
+		files = append(files, bundle.File{Name: name, Content: content})
+	}
+	artifacts, err := bundle.FromFiles(files)
+	require.NoError(t, err)
+	count := 0
+	for _, document := range artifacts.Documents() {
+		policy := document.ObjectCopy()
+		if policy.GetKind() != "SriovNetworkNodePolicy" {
+			continue
+		}
+		count++
+		require.Equal(t, namespace, policy.GetNamespace())
+		spec := policy.Object["spec"].(map[string]any)
+		if mtu == 0 {
+			require.NotContains(t, spec, "mtu")
+		} else {
+			require.EqualValues(t, mtu, spec["mtu"])
+		}
+		require.Equal(t, linkType, spec["linkType"])
+		require.EqualValues(t, cfg.Sriov.NumVfs, spec["numVfs"])
+		require.NotEmpty(t, spec["nodeSelector"])
+		require.NotEmpty(t, spec["nicSelector"])
+	}
+	require.Equal(t, policyCount, count)
 }
 
 func metaString(t *testing.T, doc map[string]any, key string) string {

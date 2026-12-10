@@ -173,11 +173,11 @@ pfs:
 ## Common Edits
 
 ```yaml
-# Change VF count per PF and fabric-specific MTUs
+# Change VF count per PF and omit policy MTU for both fabrics
 sriov:
   numVfs: 16
-  ethernetMtu: 9000
-  infinibandMtu: 4000
+  ethernetMtu: 0
+  infinibandMtu: 0
 
 # Set the DOCA driver version. Advanced users can also forward literal
 # environment variables through the generated NicClusterPolicy or
