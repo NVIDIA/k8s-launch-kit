@@ -1037,14 +1037,14 @@ func (p *NetworkOperatorPlugin) GenerateProfileDeploymentFiles(profile *profiles
 	if err := config.ValidateSecondaryNetworkConfig(cfg); err != nil {
 		return nil, err
 	}
-	if err := config.ValidateSriovMTU(cfg.Sriov); err != nil {
+	if err := config.ValidateSriovConfig(cfg.Sriov); err != nil {
 		return nil, err
 	}
 	if err := config.ValidateClusterConfigIdentifiers(cfg.ClusterConfig); err != nil {
 		return nil, err
 	}
-	if len(cfg.NetworkNamespaces) == 0 {
-		return nil, fmt.Errorf("networkNamespaces must contain at least one namespace")
+	if err := config.ValidateNetworkNamespaces(cfg.NetworkNamespaces); err != nil {
+		return nil, err
 	}
 	if cfg.Maintenance == nil {
 		return nil, fmt.Errorf("maintenance configuration must be resolved before rendering")

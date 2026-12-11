@@ -128,6 +128,7 @@ func TestSRIOVMTURendering(t *testing.T) {
 						require.NoError(t, config.ApplyFlavorDefaults(cfg))
 						cfg.Profile = &config.Profile{Fabric: fabric.name, Deployment: "sriov", Multirail: multirail}
 						// Give the other fabric a different MTU to detect a wrong field reference.
+						cfg.Sriov.ResourceName = "00123"
 						cfg.Sriov.EthernetMtu = 1500
 						cfg.Sriov.InfinibandMtu = 2044
 						if fabric.name == "ethernet" {
@@ -165,9 +166,23 @@ func requireSRIOVPolicyMTU(t *testing.T, cfg *config.LaunchKitConfig, profileNam
 	}
 	artifacts, err := bundle.FromFiles(files)
 	require.NoError(t, err)
+	networkCount := 0
 	count := 0
 	for _, document := range artifacts.Documents() {
 		policy := document.ObjectCopy()
+		switch policy.GetKind() {
+		case "SriovNetwork", "SriovIBNetwork":
+			networkCount++
+		case "SriovNetworkNodePolicy":
+		default:
+			continue
+		}
+		resource := policy.Object["spec"].(map[string]any)["resourceName"]
+		if cfg.Profile.Multirail {
+			require.Regexp(t, "^00123_rail_[0-9]+$", resource)
+		} else {
+			require.Equal(t, "00123", resource)
+		}
 		if policy.GetKind() != "SriovNetworkNodePolicy" {
 			continue
 		}
@@ -185,6 +200,7 @@ func requireSRIOVPolicyMTU(t *testing.T, cfg *config.LaunchKitConfig, profileNam
 		require.NotEmpty(t, spec["nicSelector"])
 	}
 	require.Equal(t, policyCount, count)
+	require.Equal(t, policyCount, networkCount)
 }
 
 func metaString(t *testing.T, doc map[string]any, key string) string {

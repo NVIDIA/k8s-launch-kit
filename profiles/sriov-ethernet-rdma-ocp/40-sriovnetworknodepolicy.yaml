@@ -37,7 +37,7 @@ spec:
   linkType: ETH
   numVfs: {{$.Sriov.NumVfs}}
   priority: {{$.Sriov.Priority}}
-  resourceName: {{$.Sriov.ResourceName}}_rail_{{$pf.Rail}}
+  resourceName: "{{$.Sriov.ResourceName}}_rail_{{$pf.Rail}}"
 {{if ne $i (sub (len $.ClusterConfig.PFs) 1)}}---{{end -}}
 {{- end -}}
 {{- end -}}
@@ -69,4 +69,4 @@ spec:
   linkType: ETH
   numVfs: {{.Sriov.NumVfs}}
   priority: {{.Sriov.Priority}}
-  resourceName: {{.Sriov.ResourceName}}{{- end}}
+  resourceName: {{printf "%q" .Sriov.ResourceName}}{{- end}}

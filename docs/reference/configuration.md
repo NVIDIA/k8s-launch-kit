@@ -48,6 +48,37 @@ plain scalar values and retain their original spelling. Legacy
 for compatibility. Current settings use `clusterConfig[].nodeSelector`,
 per-group NIC discovery, and the per-mode Spectrum-X prefix blocks below.
 
+### Override individual Host fields
+
+Pass one `--set path=value` for each override on `l8k generate`, `l8k discover`, or the root pipeline. The path is case-sensitive and determines how the value is parsed.
+
+| Path | Example assignment | Accepted value |
+| --- | --- | --- |
+| `sriov.numVfs` | `sriov.numVfs=16` | Nonnegative decimal integer, including zero |
+| `sriov.resourceName` | `sriov.resourceName=00123` | Literal resource name. Leading zeros are preserved |
+| `profile.multirail` | `profile.multirail=false` | `true` or `false` |
+| `maintenance.maxUnavailable` | `maintenance.maxUnavailable=25%` | Nonnegative integer count or percentage from 1% to 100% |
+| `networkOperator.imagePullSecrets` | `'networkOperator.imagePullSecrets=["registry-key"]'` | JSON array of secret names. Use `[]` to clear the list |
+| `networkNamespaces` | `'networkNamespaces=["training","inference"]'` | Nonempty JSON array of distinct namespace names, available on `generate` and the root pipeline |
+
+```bash
+l8k generate --user-config cluster-config.yaml \
+  --set sriov.numVfs=16 --set maintenance.maxUnavailable=25% \
+  --set 'networkNamespaces=["training","inference"]' \
+  --save-deployment-files ./output
+```
+
+Quote the whole assignment when passing JSON through a shell. Each flag splits at the first
+`=`; commas stay inside the value. Repeating a path uses its last value, after checking the
+syntax and type of every occurrence. Supplying a dedicated flag such as `--multirail` and
+`--set profile.multirail=…` together is an error. Lists replace the entire field. Use the
+config file for other fields, object updates, or individual list entries.
+
+Generation records the effective values in the output bundle and preserves the source file.
+Discovery saves the overrides alongside refreshed observations. Use `--save-cluster-config`
+to write to a different file when refreshing a seed. Standalone deploy and validate consume
+the bundle. Run `l8k schema` for the supported paths by command.
+
 Fresh discovery treats the selected reference file as a user layer except for
 its sample `profile`, which is discarded before hardware defaults are derived.
 Explicit non-profile values such as `docaDriver.enable: false` are preserved.

@@ -139,7 +139,7 @@ Use 'l8k schema' to discover tool capabilities programmatically.`,
 		enabledPlugins := parseEnabledPlugins(enabledPlugins)
 		// Config-backed fields are populated by the tag-driven binder. The
 		// remaining fields control command execution rather than YAML.
-		opts := mustCollectConfigFlags(cmd, rootConfigOptions)
+		opts := collectConfigFlags(cmd, rootConfigOptions, args)
 		opts.LaunchKitVersion = Version
 		opts.LogLevel = logLevel
 		opts.LogFile = logFile

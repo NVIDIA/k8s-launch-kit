@@ -117,6 +117,11 @@ func (l *Launcher) discoverClusterConfig() error {
 	if l.options.UserConfig == "" && (l.options.NVAIERelease != "" || bootstrapInput.Config.NVAIERelease != "") {
 		bootstrapInput.Present.DeletePrefix("networkOperator.selectedRelease")
 	}
+	if l.options.UserConfig == "" {
+		// The reference profile is an example, including during bootstrap.
+		bootstrapInput.Config.Profile = nil
+		bootstrapInput.Present.DeletePrefix("profile")
+	}
 	bootstrapInput.Config.DiscoveredDOCAHost = nil
 	bootstrapInput.Config.DiscoveredDOCAHostScope = nil
 	bootstrap, err := resolve.Resolve(resolve.Request{Input: bootstrapInput, Options: l.options})

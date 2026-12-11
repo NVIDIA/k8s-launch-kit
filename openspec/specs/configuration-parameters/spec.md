@@ -34,6 +34,13 @@ Resolution SHALL apply canonical defaults, hardware defaults, user YAML and expl
 - **WHEN** a supported explicit override replaces a well-typed source value outside its allowed domain
 - **THEN** validation evaluates the resulting effective value.
 
+#### Scenario: Individual Host CLI overrides
+
+- **WHEN** a caller supplies repeatable `--set path=value` assignments on a supported Host command
+- **THEN** each value is parsed for its published destination type and the last assignment to a path participates in effective validation with explicit CLI precedence.
+- **AND** an unsupported path, malformed assignment or conflict with an explicit dedicated flag fails before the operation runs.
+- **AND** discovery persists explicitly targeted fields and generation records the effective values in the bundle while preserving its source.
+
 #### Scenario: Malformed Host field
 
 - **WHEN** a field inside a known Host section is misspelled or has an incompatible YAML type
