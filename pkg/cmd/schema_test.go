@@ -91,6 +91,13 @@ func TestSchemaFlagsDeclareTargetOwnership(t *testing.T) {
 	assert.Equal(t, []string{"networkOperator.skipHelmChart"},
 		s.Flags["--skip-network-operator-helm"].ConfigPaths)
 	assert.Empty(t, s.Flags["--kubeconfig"].ConfigPaths)
+	set := s.Flags["--set"]
+	assert.Equal(t, []string{"host"}, set.Targets)
+	assert.Len(t, set.ConfigPaths, 6)
+	assert.ElementsMatch(t, set.ConfigPaths, set.PathsByCommand["root"])
+	assert.ElementsMatch(t, set.ConfigPaths, set.PathsByCommand["generate"])
+	assert.Len(t, set.PathsByCommand["discover"], 5)
+	assert.NotContains(t, set.PathsByCommand["discover"], "networkNamespaces")
 }
 
 func TestAnnotateSchemaFlagTargetsNilSafe(t *testing.T) {

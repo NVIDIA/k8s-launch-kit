@@ -15,6 +15,7 @@ import (
 	"github.com/mitchellh/copystructure"
 	yamlv2 "gopkg.in/yaml.v2"
 	yamlv3 "gopkg.in/yaml.v3"
+	kvalidation "k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/configinput"
 )
@@ -254,8 +255,23 @@ func NormalizeResolvedConfigWithPresence(cfg *LaunchKitConfig, source string, pr
 	if err := ValidateClusterNetworkConfig(cfg.Cluster); err != nil {
 		return fmt.Errorf("invalid cluster network config in %s: %w", displaySource(source), err)
 	}
-	if err := ValidateSriovMTU(cfg.Sriov); err != nil {
+	if err := ValidateSriovConfig(cfg.Sriov); err != nil {
 		return fmt.Errorf("invalid SR-IOV config in %s: %w", displaySource(source), err)
+	}
+	if cfg.Sriov != nil && cfg.Sriov.ResourceName == "" && present.Has("sriov.resourceName") {
+		return fmt.Errorf("sriov.resourceName cannot be empty")
+	}
+	if cfg.NetworkNamespaces != nil || present.Has("networkNamespaces") {
+		if err := ValidateNetworkNamespaces(cfg.NetworkNamespaces); err != nil {
+			return err
+		}
+	}
+	if cfg.NetworkOperator != nil {
+		for _, name := range cfg.NetworkOperator.ImagePullSecrets {
+			if problems := kvalidation.IsDNS1123Subdomain(name); len(problems) != 0 {
+				return fmt.Errorf("invalid networkOperator.imagePullSecrets entry %q: %s", name, strings.Join(problems, ", "))
+			}
+		}
 	}
 	ApplyNvIpamDefaultsWithPresence(cfg, present)
 	if cfg.NvIpam != nil && cfg.NvIpam.PerNodeBlockSize == 0 && present.Has("nvIpam.perNodeBlockSize") {

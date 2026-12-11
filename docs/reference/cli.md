@@ -7,7 +7,8 @@ SPDX-License-Identifier: Apache-2.0
 
 Run `l8k <command> --help` for the authoritative flag list. Run `l8k schema` for machine-readable capabilities.
 Config-backed flags include a `configPaths` list in schema output showing the
-configuration fields they set.
+configuration fields they set. For the repeatable Host `--set path=value` flag,
+`pathsByCommand` lists the paths available on each command.
 
 ## Commands
 
@@ -86,6 +87,7 @@ available throughout the command tree.
 | `--target` | yes | yes | yes | yes | yes | — |
 | `--kubeconfig`, `--user-config`, `--flavor`, `--network-operator-namespace` | yes | yes | yes | yes | yes | yes |
 | `--nvaie-release` | yes | yes | yes | — | yes | — |
+| `--set path=value` ([supported paths](configuration.md#override-individual-host-fields)) | yes | yes | yes | — | — | — |
 | `--network-operator-release`, `--image-pull-secrets`, profile/Spectrum-X flags | yes | yes | yes | — | — | — |
 | `--enabled-plugins` | yes | yes | yes | — | — | — |
 | `--node-selector` | yes | yes | yes (`--for`) | — | — | — |

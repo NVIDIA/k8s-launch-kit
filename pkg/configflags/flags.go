@@ -66,6 +66,9 @@ func Definitions() []Definition {
 // ConfigPathsForFlag returns the YAML paths declared for flagName.
 func ConfigPathsForFlag(flagName string) []string {
 	flagName = strings.TrimPrefix(flagName, "--")
+	if flagName == "set" {
+		return SetPaths(ScopeRoot)
+	}
 	for _, definition := range Definitions() {
 		if definition.FlagName == flagName {
 			return append([]string(nil), definition.ConfigPaths...)
@@ -147,7 +150,7 @@ func Bind(flags *pflag.FlagSet, opts *options.Options, scope Scope) error {
 			return err
 		}
 	}
-	return nil
+	return bindSet(flags, scope)
 }
 
 // Collect records only flags that pflag reports as changed. This presence bit
@@ -185,7 +188,7 @@ func Collect(flags *pflag.FlagSet, opts *options.Options) error {
 			opts.SpectrumX = true
 		}
 	}
-	return nil
+	return collectSet(flags, &opts.ConfigInputs)
 }
 
 // Infer preserves the public Go API for callers that construct Options

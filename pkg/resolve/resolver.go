@@ -110,6 +110,12 @@ func Resolve(request Request) (*Result, error) {
 	if err := config.NormalizeResolvedConfigWithPresence(effective, request.Input.SourcePath, present); err != nil {
 		return nil, err
 	}
+	// Bootstrap can detect an explicit single-rail conflict before hardware
+	// discovery. An omitted setting can still be filled by hardware defaults.
+	if p := effective.Profile; p != nil && p.SpectrumX != nil && p.SpectrumX.Enable &&
+		present.Has("profile.multirail") && !p.Multirail {
+		return nil, ErrSpectrumXSingleRail
+	}
 	config.PopulateSpectrumXInterfaceNames(effective)
 	if request.ValidateReady {
 		if err := ValidateResolvedConfig(effective); err != nil {

@@ -55,12 +55,13 @@ type schema struct {
 }
 
 type flagSchema struct {
-	Type        string   `json:"type"`
-	Default     string   `json:"default,omitempty"`
-	Description string   `json:"description"`
-	Required    bool     `json:"required,omitempty"`
-	Targets     []string `json:"targets"`
-	ConfigPaths []string `json:"configPaths,omitempty"`
+	Type           string                         `json:"type"`
+	Default        string                         `json:"default,omitempty"`
+	Description    string                         `json:"description"`
+	Required       bool                           `json:"required,omitempty"`
+	Targets        []string                       `json:"targets"`
+	ConfigPaths    []string                       `json:"configPaths,omitempty"`
+	PathsByCommand map[configflags.Scope][]string `json:"pathsByCommand,omitempty"`
 }
 
 type targetSchema struct {
@@ -356,6 +357,14 @@ func annotateSchemaFlagTargets(s *schema) {
 			Type:        definition.ValueType,
 			Description: definition.Usage,
 		}
+	}
+	s.Flags["--set"] = flagSchema{
+		Type: "stringArray", Description: rootCmd.Flags().Lookup("set").Usage,
+		PathsByCommand: map[configflags.Scope][]string{
+			configflags.ScopeRoot:     configflags.SetPaths(configflags.ScopeRoot),
+			configflags.ScopeGenerate: configflags.SetPaths(configflags.ScopeGenerate),
+			configflags.ScopeDiscover: configflags.SetPaths(configflags.ScopeDiscover),
+		},
 	}
 	for name, spec := range s.Flags {
 		spec.Targets = schemaFlagTargets(name)

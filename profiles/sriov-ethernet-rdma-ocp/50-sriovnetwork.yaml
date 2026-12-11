@@ -19,7 +19,7 @@ spec:
 {{ $metaPlugins }}
 {{- end }}
   networkNamespace: "{{$.CurrentNetworkNamespace}}"
-  resourceName: {{$.Sriov.ResourceName}}_rail_{{$pf.Rail}}
+  resourceName: "{{$.Sriov.ResourceName}}_rail_{{$pf.Rail}}"
 {{if ne $i (sub (len $.ClusterConfig.PFs) 1)}}---{{end -}}
 {{- end -}}
 {{- end -}}
@@ -40,4 +40,4 @@ spec:
 {{ $metaPlugins }}
 {{- end }}
   networkNamespace: "{{$.CurrentNetworkNamespace}}"
-  resourceName: {{.Sriov.ResourceName}}{{- end}}
+  resourceName: {{printf "%q" .Sriov.ResourceName}}{{- end}}
