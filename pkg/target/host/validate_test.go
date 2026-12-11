@@ -684,6 +684,25 @@ spec:
 	require.Contains(t, results[2].Details["state-multus-cni"], "UNVERIFIED")
 }
 
+func TestValidateRejectsMalformedRawConfigBeforeClusterChecks(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "values.yaml"), []byte("operator: {}\n"), 0o600))
+	path := filepath.Join(dir, "cluster-config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("sriov: {numVfs: 8.5}\n"), 0o600))
+	runner := validateRunner{newKubeClient: func(string) (ctrlclient.Client, *rest.Config, error) {
+		t.Fatal("invalid configuration reached cluster checks")
+		return nil, nil, nil
+	}}
+	for _, userConfig := range []string{path, ""} {
+		err := runner.Run(context.Background(), ValidateRequest{
+			Kubeconfig: "test", DeploymentFiles: dir, UserConfig: userConfig, ReportPath: "-", OutputFormat: "text",
+			Connectivity: Explicit[bool]{Set: true, Value: false},
+		})
+		require.ErrorContains(t, err, "sriov.numVfs")
+		require.Equal(t, apperrors.ExitValidation, apperrors.ExitCodeFromError(err))
+	}
+}
+
 func TestValidateRetainsBestEffortPlatformWithPartialConfig(t *testing.T) {
 	for _, flavor := range []string{"unknown", config.FlavorK8s, config.FlavorOCP} {
 		t.Run(flavor, func(t *testing.T) {

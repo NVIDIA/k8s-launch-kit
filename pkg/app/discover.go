@@ -93,7 +93,7 @@ func (l *Launcher) discoverClusterConfig() error {
 	if err != nil {
 		source := defaultConfigSource(configPath, l.options.ConfigDir)
 		return apperrors.NewValidationError(
-			fmt.Sprintf("cannot load config: %s", source), err,
+			err.Error(), nil,
 			fmt.Sprintf("Check that %s is valid YAML", source))
 	}
 	srcConfigYAML := rawInput.SourceYAML

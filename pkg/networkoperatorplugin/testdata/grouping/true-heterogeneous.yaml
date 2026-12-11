@@ -67,7 +67,6 @@ clusterConfig:
     rail: 0
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:2a:00.0
@@ -76,7 +75,6 @@ clusterConfig:
     rail: 1
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:3b:00.0
@@ -85,7 +83,6 @@ clusterConfig:
     rail: 2
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:4c:00.0
@@ -94,7 +91,6 @@ clusterConfig:
     rail: 3
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: 101f
     rdmaDevice: ""
     pciAddress: 0000:5a:00.0
@@ -102,7 +98,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-a-dpu
     partNumber: pn-a-dpu
-    currentFwVersion: 26.42.1000
   - deviceID: 101f
     rdmaDevice: ""
     pciAddress: 0000:5a:00.1
@@ -110,7 +105,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-a-dpu
     partNumber: pn-a-dpu
-    currentFwVersion: 26.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:9b:00.0
@@ -119,7 +113,6 @@ clusterConfig:
     rail: 4
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:ab:00.0
@@ -128,7 +121,6 @@ clusterConfig:
     rail: 5
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:c1:00.0
@@ -137,7 +129,6 @@ clusterConfig:
     rail: 6
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:cb:00.0
@@ -146,7 +137,6 @@ clusterConfig:
     rail: 7
     psid: psid-a-rdma
     partNumber: pn-a-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:d8:00.0
@@ -154,7 +144,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-a-extra
     partNumber: pn-a-extra
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:d8:00.1
@@ -162,7 +151,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-a-extra
     partNumber: pn-a-extra
-    currentFwVersion: 32.42.1000
   workerNodes:
   - worker-lenovo-0
   - worker-lenovo-1
@@ -192,7 +180,6 @@ clusterConfig:
     rail: 0
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:3c:00.0
@@ -201,7 +188,6 @@ clusterConfig:
     rail: 1
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:4d:00.0
@@ -210,7 +196,6 @@ clusterConfig:
     rail: 2
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:5e:00.0
@@ -219,7 +204,6 @@ clusterConfig:
     rail: 3
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:9c:00.0
@@ -228,7 +212,6 @@ clusterConfig:
     rail: 4
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:9d:00.0
@@ -236,7 +219,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-b-dpu
     partNumber: pn-b-dpu
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:9d:00.1
@@ -244,7 +226,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-b-dpu
     partNumber: pn-b-dpu
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:bc:00.0
@@ -253,7 +234,6 @@ clusterConfig:
     rail: 5
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:cc:00.0
@@ -262,7 +242,6 @@ clusterConfig:
     rail: 6
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:dc:00.0
@@ -271,7 +250,6 @@ clusterConfig:
     rail: 7
     psid: psid-b-rdma
     partNumber: pn-b-rdma
-    currentFwVersion: 32.44.1036
   workerNodes:
   - worker-dell-0
   - worker-dell-1
@@ -301,7 +279,6 @@ clusterConfig:
     rail: 0
     psid: psid-c-rdma
     partNumber: pn-c-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: "0000:23:00.0"
@@ -310,7 +287,6 @@ clusterConfig:
     rail: 1
     psid: psid-c-rdma
     partNumber: pn-c-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: "0000:35:00.0"
@@ -318,7 +294,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-c-dpu
     partNumber: pn-c-dpu
-    currentFwVersion: 32.41.1300
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: "0000:35:00.1"
@@ -326,7 +301,6 @@ clusterConfig:
     traffic: north-south
     psid: psid-c-dpu
     partNumber: pn-c-dpu
-    currentFwVersion: 32.41.1300
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: "0000:53:00.0"
@@ -335,7 +309,6 @@ clusterConfig:
     rail: 2
     psid: psid-c-rdma
     partNumber: pn-c-rdma
-    currentFwVersion: 32.42.1000
   - deviceID: a2dc
     rdmaDevice: ""
     pciAddress: 0000:69:00.0
@@ -344,7 +317,6 @@ clusterConfig:
     rail: 3
     psid: psid-c-rdma
     partNumber: pn-c-rdma
-    currentFwVersion: 32.42.1000
   workerNodes:
   - worker-cisco-0
   - worker-cisco-1

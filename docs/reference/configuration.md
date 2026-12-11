@@ -31,6 +31,23 @@ field is unset. A selected Network Operator release remains authoritative and
 replaces the catalog-managed version and repository fields after all layers
 are merged.
 
+The Host loader checks the spelling and YAML types of fields inside known
+sections before applying defaults or CLI overrides. For example, use
+`sriov: {numVfs: 8}`. A misspelling such as `sriov.numVsf` or a fractional
+value such as `8.5` produces an input error. Omitted fields still receive
+their normal defaults. Keep site-specific extensions in separate top-level
+sections. Launch Kit skips these sections, so it cannot detect a typo in
+a top-level section name.
+
+Quote numeric-looking strings in new configs. Older files may use plain numeric
+device IDs and release versions. String-valued label and OVS maps also accept
+plain scalar values and retain their original spelling. Legacy
+`profile.ai`, `sriov.mtu`, `clusterConfig[].productType`,
+`clusterConfig[].labelSelector`, and the flat `spectrumX.nicType`,
+`spectrumX.rdmaPrefix`, and `spectrumX.netdevPrefix` fields remain readable
+for compatibility. Current settings use `clusterConfig[].nodeSelector`,
+per-group NIC discovery, and the per-mode Spectrum-X prefix blocks below.
+
 Fresh discovery treats the selected reference file as a user layer except for
 its sample `profile`, which is discarded before hardware defaults are derived.
 Explicit non-profile values such as `docaDriver.enable: false` are preserved.
@@ -43,12 +60,12 @@ missing profile fields, recompute validation settings, or expand a release
 selected only in YAML, except that an enabled `nvaieRelease` also persists the
 matching catalog coordinates required by its release constraint.
 The refresh patches the source YAML, retaining explicit zero values, omitted
-fields, and custom keys. YAML aliases and merge keys are expanded when saving
+fields, and custom top-level sections. YAML aliases and merge keys are expanded when saving
 so a CLI override affects only its target field.
 
 Standalone validation applies its validation CLI flags before checking the
-resolved configuration. A valid flag value can therefore replace an invalid
-value from the YAML file.
+resolved configuration. A valid flag value can therefore replace a well-typed
+YAML value that falls outside the field's permitted range.
 
 `--config-dir/presets/` replaces the embedded preset catalog. It does not merge with it.
 
@@ -202,9 +219,10 @@ resolves that file; use it only when intentionally changing the configuration
 used to interpret the bundle. Connectivity validation requires a sidecar or
 user-owned config from steps 1–6, not the installed/default fallback.
 
-A configuration load error prevents connectivity validation. Static-only
-validation can continue with configuration-dependent version checks skipped;
-inspect the report before interpreting it as complete acceptance.
+A malformed Host config stops both static and connectivity validation. If the
+file parses but a setting such as a release selection fails to resolve,
+static-only validation can still produce a partial report with version checks
+skipped. Connectivity validation requires successful resolution.
 
 Keep `.l8k/resolved-config.yaml` in its reserved path. It is a versioned metadata
 envelope, not a Kubernetes manifest or an ordinary flat cluster config.

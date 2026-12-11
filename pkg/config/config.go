@@ -23,7 +23,6 @@ import (
 	"hash/fnv"
 	"math"
 	"net"
-	"os"
 	"strings"
 	"sync"
 
@@ -1019,28 +1018,15 @@ func LoadFullConfigWithSource(configPath string, logger logr.Logger) (*LaunchKit
 		return cfg, DefaultConfigYAML(), nil
 	}
 
-	logger.Info("Loading cluster configuration", "path", configPath)
-
-	// Check if config file exists
-	if _, err := os.Stat(configPath); os.IsNotExist(err) {
-		return nil, nil, fmt.Errorf("cluster config file does not exist: %s", configPath)
-	}
-
-	// Read the configuration file
-	configData, err := os.ReadFile(configPath)
+	input, err := LoadInput(configPath, logger)
 	if err != nil {
-		return nil, nil, fmt.Errorf("failed to read cluster config file %s: %w", configPath, err)
+		return nil, nil, err
 	}
-
-	// Parse the YAML configuration
-	var config LaunchKitConfig
-	if err := yaml.Unmarshal(configData, &config); err != nil {
-		return nil, nil, fmt.Errorf("failed to parse cluster config YAML %s: %w", configPath, err)
-	}
-	if err := config.recordFlavorNamespacePresence(configData); err != nil {
+	config := input.Config
+	if err := config.recordFlavorNamespacePresence(input.SourceYAML); err != nil {
 		return nil, nil, fmt.Errorf("inspect namespace fields in %s: %w", configPath, err)
 	}
-	if err := ApplyFlavorDefaults(&config); err != nil {
+	if err := ApplyFlavorDefaults(config); err != nil {
 		return nil, nil, fmt.Errorf("invalid flavor in %s: %w", configPath, err)
 	}
 	if config.Profile != nil && config.Profile.SpectrumX != nil {
@@ -1048,7 +1034,7 @@ func LoadFullConfigWithSource(configPath string, logger logr.Logger) (*LaunchKit
 			return nil, nil, fmt.Errorf("invalid spectrum-x profile config in %s: %w", configPath, err)
 		}
 	}
-	if err := NormalizeMaintenance(&config); err != nil {
+	if err := NormalizeMaintenance(config); err != nil {
 		return nil, nil, fmt.Errorf("invalid maintenance config in %s: %w", configPath, err)
 	}
 	if err := validateDOCADriverConfig(config.DOCADriver); err != nil {
@@ -1066,7 +1052,7 @@ func LoadFullConfigWithSource(configPath string, logger logr.Logger) (*LaunchKit
 	if err := ValidateClusterNetworkConfig(config.Cluster); err != nil {
 		return nil, nil, fmt.Errorf("invalid cluster network config in %s: %w", configPath, err)
 	}
-	ApplyNvIpamDefaults(&config)
+	ApplyNvIpamDefaults(config)
 	if err := validateNvIpam(config.NvIpam); err != nil {
 		return nil, nil, fmt.Errorf("invalid nvIpam config in %s: %w", configPath, err)
 	}
@@ -1086,9 +1072,9 @@ func LoadFullConfigWithSource(configPath string, logger logr.Logger) (*LaunchKit
 		}
 	}
 
-	emitPresetDeviationWarnings(&config, logger)
+	emitPresetDeviationWarnings(config, logger)
 
-	return &config, configData, nil
+	return config, input.SourceYAML, nil
 }
 
 // emitPresetDeviationWarnings logs a warning for every group whose config

@@ -247,7 +247,8 @@ func Discover(
 // a ConfigMap, a Secret, an HTTP response, or any other in-memory source.
 //
 // Behavior parity with LoadFullConfig:
-//   - Unknown fields are silently ignored (lenient unmarshal).
+//   - Host fields are checked against the configuration schema. Unrecognized
+//     top-level sections are available for caller extensions and are ignored.
 //   - When the config has explicit nvIpam.subnets entries, the reserved
 //     first/last IP ranges are finalized into each subnet's Exclusions
 //     list via ApplyReservedExclusions. This MUST happen at load time
