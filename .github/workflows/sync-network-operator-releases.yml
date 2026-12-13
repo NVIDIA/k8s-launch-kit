@@ -116,7 +116,7 @@ jobs:
 
           body="Automated nightly synchronization from Mellanox/network-operator release branches.
 
-          The newest catalog release falls back to master only while its release branch is absent.
+          New release lines (including prereleases/betas) from master are added automatically, and the newest catalog release falls back to master while its release branch is absent.
 
           Source workflow: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           title="chore: sync Network Operator release versions"
