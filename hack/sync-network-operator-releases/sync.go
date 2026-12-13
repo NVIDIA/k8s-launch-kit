@@ -149,9 +149,12 @@ func syncCatalog(ctx context.Context, opts syncOptions) (syncResult, error) {
 		return syncResult{}, err
 	}
 
-	desired := make([]desiredReleaseWithSource, 0, len(managed))
+	desired := make([]desiredReleaseWithSource, 0, len(managed)+1)
 	preserved := make([]preservedRelease, 0)
-	latestRelease := managed[len(managed)-1].Key
+	latestEntry := managed[len(managed)-1]
+	latestRelease := latestEntry.Key
+	var masterYAML []byte
+	hasMasterYAML := false
 	for _, catalogEntry := range managed {
 		release := catalogEntry.Key
 		ref, err := client.resolveRef(ctx, release, release == latestRelease)
@@ -162,6 +165,10 @@ func syncCatalog(ctx context.Context, opts syncOptions) (syncResult, error) {
 		upstreamYAML, err := client.fetchReleaseFile(ctx, ref)
 		if err != nil {
 			return syncResult{}, fmt.Errorf("fetch release %s from %s: %w", release, ref, err)
+		}
+		if ref == fallbackBranch {
+			masterYAML = upstreamYAML
+			hasMasterYAML = true
 		}
 
 		releaseValues, err := desiredFromUpstream(release, upstreamYAML)
@@ -197,7 +204,12 @@ func syncCatalog(ctx context.Context, opts syncOptions) (syncResult, error) {
 		})
 	}
 
-	changedItems := make([]desiredReleaseWithSource, 0, len(desired))
+	discovered, err := discoverNewRelease(ctx, client, latestEntry, masterYAML, hasMasterYAML)
+	if err != nil {
+		return syncResult{}, err
+	}
+
+	changedItems := make([]desiredReleaseWithSource, 0, len(desired)+1)
 	for _, item := range desired {
 		itemChanged, err := applyDesiredRelease(&document, item.Release, item.Desired)
 		if err != nil {
@@ -206,6 +218,12 @@ func syncCatalog(ctx context.Context, opts syncOptions) (syncResult, error) {
 		if itemChanged {
 			changedItems = append(changedItems, item)
 		}
+	}
+	if discovered != nil {
+		if err := addDesiredRelease(&document, discovered.Release, latestRelease, discovered.Desired); err != nil {
+			return syncResult{}, err
+		}
+		changedItems = append(changedItems, *discovered)
 	}
 	if len(changedItems) == 0 {
 		return syncResult{
@@ -684,6 +702,171 @@ func applyDesiredRelease(
 		}
 	}
 	return changed, nil
+}
+
+func discoverNewRelease(
+	ctx context.Context,
+	client *githubClient,
+	latest catalogRelease,
+	cachedMasterYAML []byte,
+	hasCachedMaster bool,
+) (*desiredReleaseWithSource, error) {
+	masterYAML := cachedMasterYAML
+	if !hasCachedMaster {
+		masterExists, err := client.branchExists(ctx, fallbackBranch)
+		if err != nil {
+			return nil, fmt.Errorf("check fallback branch %q for new release: %w", fallbackBranch, err)
+		}
+		if !masterExists {
+			return nil, nil
+		}
+		masterYAML, err = client.fetchReleaseFile(ctx, fallbackBranch)
+		if err != nil {
+			return nil, fmt.Errorf("fetch release file from %s for new release discovery: %w", fallbackBranch, err)
+		}
+	}
+
+	var upstream upstreamReleaseFile
+	if err := yaml.Unmarshal(masterYAML, &upstream); err != nil {
+		return nil, fmt.Errorf("parse hack/release.yaml from %s: %w", fallbackBranch, err)
+	}
+	if upstream.NetworkOperator.Version == "" {
+		return nil, fmt.Errorf("NetworkOperator.version from %s must not be empty", fallbackBranch)
+	}
+
+	operatorVersion, err := semver.NewVersion(upstream.NetworkOperator.Version)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"upstream NetworkOperator.version %q from %s is invalid: %w",
+			upstream.NetworkOperator.Version,
+			fallbackBranch,
+			err,
+		)
+	}
+
+	candidateKey := fmt.Sprintf("%d.%d", operatorVersion.Major(), operatorVersion.Minor())
+	candidateVersion, err := semver.NewVersion(candidateKey + ".0")
+	if err != nil {
+		return nil, fmt.Errorf("candidate release key %q is invalid: %w", candidateKey, err)
+	}
+	if !candidateVersion.GreaterThan(latest.Version) {
+		return nil, nil
+	}
+
+	ref, err := client.resolveRef(ctx, candidateKey, true)
+	if err != nil {
+		return nil, fmt.Errorf("resolve source for new release %s: %w", candidateKey, err)
+	}
+
+	upstreamYAML := masterYAML
+	if ref != fallbackBranch {
+		upstreamYAML, err = client.fetchReleaseFile(ctx, ref)
+		if err != nil {
+			return nil, fmt.Errorf("fetch new release %s from %s: %w", candidateKey, ref, err)
+		}
+	}
+
+	releaseValues, err := desiredFromUpstream(candidateKey, upstreamYAML)
+	if err != nil {
+		return nil, fmt.Errorf("validate new release %s from %s: %w", candidateKey, ref, err)
+	}
+
+	return &desiredReleaseWithSource{
+		Release: candidateKey,
+		Ref:     ref,
+		Desired: releaseValues,
+	}, nil
+}
+
+func addDesiredRelease(
+	document *yaml.Node,
+	release string,
+	templateRelease string,
+	desired desiredRelease,
+) error {
+	if document == nil || document.Kind != yaml.DocumentNode || len(document.Content) == 0 {
+		return errors.New("catalog YAML has no document")
+	}
+
+	root := document.Content[0]
+	releasesNode, err := mappingValue(root, "releases")
+	if err != nil {
+		return err
+	}
+	templateNode, err := mappingValue(releasesNode, templateRelease)
+	if err != nil {
+		return fmt.Errorf("template catalog release %s: %w", templateRelease, err)
+	}
+
+	newEntry := &yaml.Node{
+		Kind: yaml.MappingNode,
+		Tag:  "!!map",
+		Content: []*yaml.Node{
+			scalarNode("networkOperator"),
+			{
+				Kind: yaml.MappingNode,
+				Tag:  "!!map",
+				Content: []*yaml.Node{
+					scalarNode("version"), scalarNode(desired.NetworkOperatorVersion),
+					scalarNode("componentVersion"), scalarNode(desired.ComponentVersion),
+					scalarNode("repository"), scalarNode(desired.ComponentRepository),
+					scalarNode("operatorRepository"), scalarNode(desired.OperatorRepository),
+					scalarNode("helmRepoURL"), scalarNode(desired.HelmRepoURL),
+				},
+			},
+			scalarNode("docaDriver"),
+			{
+				Kind: yaml.MappingNode,
+				Tag:  "!!map",
+				Content: []*yaml.Node{
+					scalarNode("version"), scalarNode(desired.DOCADriverVersion),
+				},
+			},
+		},
+	}
+
+	for _, inheritedKey := range []string{"xPlane", "validation"} {
+		inheritedNode, err := mappingValue(templateNode, inheritedKey)
+		if err != nil {
+			continue
+		}
+		newEntry.Content = append(
+			newEntry.Content,
+			scalarNode(inheritedKey),
+			cloneYAMLNode(inheritedNode),
+		)
+	}
+
+	keyNode := &yaml.Node{
+		Kind:  yaml.ScalarNode,
+		Style: yaml.DoubleQuotedStyle,
+		Tag:   "!!str",
+		Value: release,
+	}
+	releasesNode.Content = append(releasesNode.Content, keyNode, newEntry)
+	return nil
+}
+
+func scalarNode(value string) *yaml.Node {
+	return &yaml.Node{
+		Kind:  yaml.ScalarNode,
+		Tag:   "!!str",
+		Value: value,
+	}
+}
+
+func cloneYAMLNode(node *yaml.Node) *yaml.Node {
+	if node == nil {
+		return nil
+	}
+	cloned := *node
+	if len(node.Content) > 0 {
+		cloned.Content = make([]*yaml.Node, len(node.Content))
+		for i, child := range node.Content {
+			cloned.Content[i] = cloneYAMLNode(child)
+		}
+	}
+	return &cloned
 }
 
 func mappingValue(mapping *yaml.Node, key string) (*yaml.Node, error) {

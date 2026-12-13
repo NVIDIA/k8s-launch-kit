@@ -84,6 +84,10 @@ type catalogReleaseValues struct {
 	DOCADriver struct {
 		Version string `yaml:"version"`
 	} `yaml:"docaDriver"`
+	XPlane struct {
+		Repository string `yaml:"repository"`
+		Version    string `yaml:"version"`
+	} `yaml:"xPlane"`
 	Validation struct {
 		Image string `yaml:"image"`
 	} `yaml:"validation"`
@@ -519,9 +523,141 @@ releases:
       helmRepoURL: https://helm.ngc.nvidia.com/nvstaging/mellanox
     docaDriver:
       version: doca3.5.0-26.07-0.4.2.0-0
+    xPlane:
+      repository: registry.example/xplane
+      version: doca-3.5.0
     validation:
       image: registry.example/validation:26.7
 `
+}
+
+func TestSyncCatalogAddsNewBetaReleaseFromMaster(t *testing.T) {
+	catalogPath := writeTestCatalog(t, testCatalogYAML())
+	fake := &fakeGitHub{
+		branches: map[string]bool{
+			"v26.1.x": true,
+			"v26.7.x": true,
+			"v27.1.x": false,
+			"master":  true,
+		},
+		files: map[string]string{
+			"v26.1.x": upstreamReleaseYAML(
+				"v26.1.1",
+				stableOperatorRepository,
+				stableComponentRepository,
+				"doca3.3.0-26.01-1.0.0.0-5",
+			),
+			"v26.7.x": upstreamReleaseYAML(
+				"v26.7.0-beta.1",
+				stagingOperatorRepository,
+				stagingComponentRepository,
+				"doca3.5.0-26.07-0.4.2.0-0",
+			),
+			"master": upstreamReleaseYAML(
+				"v27.1.0-beta.1",
+				stagingOperatorRepository,
+				stagingComponentRepository,
+				"doca4.0.0-27.01-016000-0",
+			),
+		},
+	}
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+
+	result, err := syncCatalog(context.Background(), syncOptions{
+		CatalogPath: catalogPath,
+		APIBaseURL:  server.URL,
+		Token:       "test-token",
+		HTTPClient:  server.Client(),
+	})
+	require.NoError(t, err)
+	require.True(t, result.Changed)
+	require.NotEmpty(t, result.Updates)
+	addedUpdate := result.Updates[len(result.Updates)-1]
+	assert.Equal(t, "27.1", addedUpdate.Release)
+	assert.Equal(t, fallbackBranch, addedUpdate.Ref)
+	assert.Equal(t, "v27.1.0-beta.1", addedUpdate.NetworkOperatorVersion)
+	assert.Equal(t, "doca4.0.0-27.01-016000-0", addedUpdate.DOCADriverVersion)
+
+	updated := readTestCatalog(t, catalogPath)
+	var catalog struct {
+		Releases map[string]catalogReleaseValues `yaml:"releases"`
+	}
+	require.NoError(t, yaml.Unmarshal(updated, &catalog))
+	require.Len(t, catalog.Releases, 3)
+
+	added := catalog.Releases["27.1"]
+	assert.Equal(t, "v27.1.0-beta.1", added.NetworkOperator.Version)
+	assert.Equal(t, "network-operator-v27.1.0-beta.1", added.NetworkOperator.ComponentVersion)
+	assert.Equal(t, stagingComponentRepository, added.NetworkOperator.Repository)
+	assert.Equal(t, stagingOperatorRepository, added.NetworkOperator.OperatorRepository)
+	assert.Equal(t, stagingHelmRepoURL, added.NetworkOperator.HelmRepoURL)
+	assert.Equal(t, "doca4.0.0-27.01-016000-0", added.DOCADriver.Version)
+	assert.Equal(t, "registry.example/xplane", added.XPlane.Repository)
+	assert.Equal(t, "doca-3.5.0", added.XPlane.Version)
+	assert.Equal(t, "registry.example/validation:26.7", added.Validation.Image)
+
+	tag, err := latestCatalogTag(updated)
+	require.NoError(t, err)
+	assert.Equal(t, "v27.1.0-beta.1", tag)
+
+	beforeSecondRun := append([]byte(nil), updated...)
+	secondResult, err := syncCatalog(context.Background(), syncOptions{
+		CatalogPath: catalogPath,
+		APIBaseURL:  server.URL,
+		Token:       "test-token",
+		HTTPClient:  server.Client(),
+	})
+	require.NoError(t, err)
+	assert.False(t, secondResult.Changed)
+	assert.Empty(t, secondResult.Updates)
+	assert.Equal(t, beforeSecondRun, readTestCatalog(t, catalogPath))
+}
+
+func TestSyncCatalogAddsNewReleaseFromBranchWhenPresent(t *testing.T) {
+	catalogPath := writeTestCatalog(t, stable264CatalogYAML())
+	fake := &fakeGitHub{
+		branches: map[string]bool{
+			"v26.4.x": true,
+			"v27.1.x": true,
+			"master":  true,
+		},
+		files: map[string]string{
+			"v26.4.x": upstreamReleaseYAML(
+				"v26.4.1",
+				stableOperatorRepository,
+				stableComponentRepository,
+				"doca3.4.1-26.04-1.1.0.0-1",
+			),
+			"master": upstreamReleaseYAML(
+				"v27.1.0-beta.1",
+				stagingOperatorRepository,
+				stagingComponentRepository,
+				"doca4.0.0-27.01-016000-0",
+			),
+			"v27.1.x": upstreamReleaseYAML(
+				"v27.1.0-beta.2",
+				stagingOperatorRepository,
+				stagingComponentRepository,
+				"doca4.0.0-27.01-017000-0",
+			),
+		},
+	}
+	server := httptest.NewServer(fake)
+	t.Cleanup(server.Close)
+
+	result, err := syncCatalog(context.Background(), syncOptions{
+		CatalogPath: catalogPath,
+		APIBaseURL:  server.URL,
+		Token:       "",
+		HTTPClient:  server.Client(),
+	})
+	require.NoError(t, err)
+	require.True(t, result.Changed)
+	require.Len(t, result.Updates, 1)
+	assert.Equal(t, "27.1", result.Updates[0].Release)
+	assert.Equal(t, "v27.1.x", result.Updates[0].Ref)
+	assert.Equal(t, "v27.1.0-beta.2", result.Updates[0].NetworkOperatorVersion)
 }
 
 func stable264CatalogYAML() string {
