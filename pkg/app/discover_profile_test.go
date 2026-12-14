@@ -14,11 +14,13 @@ import (
 
 	"github.com/nvidia/k8s-launch-kit/pkg/assets"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
+	"github.com/nvidia/k8s-launch-kit/pkg/configflags"
 	apperrors "github.com/nvidia/k8s-launch-kit/pkg/errors"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin"
 	"github.com/nvidia/k8s-launch-kit/pkg/options"
 	"github.com/nvidia/k8s-launch-kit/pkg/resolve"
 	"github.com/nvidia/k8s-launch-kit/pkg/ui"
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -744,4 +746,75 @@ func TestDiscoverDoesNotPersistComputedReserveExclusions(t *testing.T) {
 				"reloading the saved config must reserve each range exactly once")
 		})
 	}
+}
+
+func TestSetDiscoveryHandoff(t *testing.T) {
+	profileDir, err := filepath.Abs(filepath.Join("..", "..", "profiles"))
+	require.NoError(t, err)
+	group := config.ClusterConfig{Identifier: "group-a", LinkType: "Ethernet", WorkerNodes: []string{"worker-a"},
+		NodeSelector: map[string]string{"kubernetes.io/hostname": "worker-a"},
+		Capabilities: &config.ClusterCapabilities{Nodes: &config.NodesCapabilities{Sriov: true, Rdma: true}},
+		PFs:          []config.PFConfig{{PciAddress: "0000:18:00.0", DeviceID: "1023", Traffic: "east-west"}}}
+	for _, seeded := range []bool{false, true} {
+		t.Run(fmt.Sprintf("seeded=%t", seeded), func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			require.NoError(t, os.Symlink(profileDir, filepath.Join(dir, "profiles")))
+			source := strings.Replace(profileDiscoveryBaseConfig, "networkOperator:\n", "networkOperator:\n  imagePullSecrets: [old-registry]\n", 1) + "x-site: keep # preserve me\n"
+			path := filepath.Join(dir, "l8k-config.yaml")
+			require.NoError(t, os.WriteFile(path, []byte(source), 0600))
+			var opts options.Options
+			flags := pflag.NewFlagSet("discover", pflag.ContinueOnError)
+			require.NoError(t, configflags.Bind(flags, &opts, configflags.ScopeDiscover))
+			require.NoError(t, flags.Parse([]string{"--set", "networkOperator.imagePullSecrets=[]", "--set", "profile.multirail=false", "--set", "sriov.numVfs=0", "--set", "maintenance.maxUnavailable=0", "--set", "sriov.resourceName=00123"}))
+			require.NoError(t, configflags.Collect(flags, &opts))
+			if seeded {
+				opts.UserConfig = path
+			}
+			opts.SaveClusterConfig = filepath.Join(dir, "saved.yaml")
+			opts.SaveDeploymentFiles = filepath.Join(dir, "bundle")
+			opts.DiscoverClusterConfig = true
+			launcher := newProfileDiscoveryLauncher(opts, []config.ClusterConfig{group})
+			launcher.plugins[networkoperatorplugin.PluginName].(*fakeProfileDiscoveryPlugin).mutateConfig = func(cfg *config.LaunchKitConfig) {
+				require.Equal(t, []string{}, cfg.NetworkOperator.ImagePullSecrets)
+				require.Zero(t, cfg.Sriov.NumVfs)
+			}
+			require.NoError(t, launcher.executeWorkflow())
+			bundled, err := config.LoadEffectiveConfig(config.EffectiveConfigPath(opts.SaveDeploymentFiles))
+			require.NoError(t, err)
+			require.Equal(t, "00123", bundled.Sriov.ResourceName)
+			require.Equal(t, []string{}, bundled.NetworkOperator.ImagePullSecrets)
+			require.False(t, bundled.Profile.Multirail)
+			saved, err := config.LoadInput(opts.SaveClusterConfig, launcher.logger)
+			require.NoError(t, err)
+			for _, path := range []string{"sriov.resourceName", "sriov.numVfs", "profile.multirail", "maintenance.maxUnavailable", "networkOperator.imagePullSecrets"} {
+				require.True(t, saved.Present.Has(path), path)
+			}
+			require.Equal(t, []string{}, saved.Config.NetworkOperator.ImagePullSecrets)
+			require.False(t, saved.Config.Profile.Multirail)
+			require.Zero(t, saved.Config.Sriov.NumVfs)
+			require.Equal(t, "00123", saved.Config.Sriov.ResourceName)
+			require.Equal(t, "0", saved.Config.Maintenance.MaxUnavailable.String())
+			if seeded {
+				require.Contains(t, string(saved.SourceYAML), "x-site: keep # preserve me")
+			}
+			original, err := os.ReadFile(path)
+			require.NoError(t, err)
+			require.Equal(t, source, string(original))
+		})
+	}
+}
+
+func TestExplicitSingleRailSpectrumXFailsBeforeDiscovery(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "seed.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("profile: {spectrumX: {enable: true}}\n"), 0600))
+	var opts options.Options
+	flags := pflag.NewFlagSet("discover", pflag.ContinueOnError)
+	require.NoError(t, configflags.Bind(flags, &opts, configflags.ScopeDiscover))
+	require.NoError(t, flags.Parse([]string{"--set", "profile.multirail=false"}))
+	require.NoError(t, configflags.Collect(flags, &opts))
+	opts.UserConfig = path
+	launcher := newProfileDiscoveryLauncher(opts, nil)
+	launcher.plugins[networkoperatorplugin.PluginName].(*fakeProfileDiscoveryPlugin).mutateConfig = func(*config.LaunchKitConfig) { t.Fatal("conflicting settings reached discovery") }
+	require.ErrorContains(t, launcher.discoverClusterConfig(), "requires multirail=true")
 }

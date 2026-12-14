@@ -18,7 +18,7 @@ spec:
   metaPlugins: |
 {{ $metaPlugins }}
 {{- end }}
-  resourceName: {{$.Sriov.ResourceName}}_rail_{{$pf.Rail}}
+  resourceName: "{{$.Sriov.ResourceName}}_rail_{{$pf.Rail}}"
   linkState: enable
   networkNamespace: "{{$.CurrentNetworkNamespace}}"
 {{if ne $i (sub (len $.ClusterConfig.PFs) 1)}}---{{end -}}
@@ -40,7 +40,7 @@ spec:
   metaPlugins: |
 {{ $metaPlugins }}
 {{- end }}
-  resourceName: {{.Sriov.ResourceName}}
+  resourceName: {{printf "%q" .Sriov.ResourceName}}
   linkState: enable
   networkNamespace: "{{$.CurrentNetworkNamespace}}"
 {{- end}}

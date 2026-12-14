@@ -35,6 +35,7 @@ clusterConfig:
 	require.NoError(t, err)
 	defaults, err := config.DecodeInput([]byte(`networkOperator:
   namespace: from-defaults
+  imagePullSecrets: [default-secret]
 networkNamespaces: [default]
 profile:
   fabric: ethernet
@@ -52,7 +53,7 @@ clusterConfig:
 		Defaults: defaults,
 		Options: options.Options{ConfigInputs: configinput.Values{Overrides: []configinput.Override{
 			{Flag: "fabric", Path: "profile.fabric", Value: "ethernet"},
-			{Flag: "network-namespaces", Path: "networkNamespaces", Value: []string{}},
+			{Flag: "image-pull-secrets", Path: "networkOperator.imagePullSecrets", Value: []string{}},
 		}}},
 		ApplyHardwareDefaults: true,
 		ValidateReady:         true,
@@ -64,7 +65,7 @@ clusterConfig:
 	assert.False(t, result.Config.Profile.Multirail, "explicit YAML false must survive")
 	assert.False(t, result.Config.DOCADriver.Enable, "explicit YAML false must survive")
 	assert.Equal(t, "from-yaml", result.Config.NetworkOperator.Namespace)
-	assert.Empty(t, result.Config.NetworkNamespaces, "explicit CLI empty list must survive")
+	assert.Equal(t, []string{}, result.Config.NetworkOperator.ImagePullSecrets, "explicit CLI empty list must survive")
 	require.Len(t, result.Config.ClusterConfig, 1)
 	assert.Equal(t, "group-a", result.Config.ClusterConfig[0].Identifier)
 	assert.Equal(t, "infiniband", input.Config.Profile.Fabric, "input must remain unchanged")

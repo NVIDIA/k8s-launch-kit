@@ -5,12 +5,16 @@
 package resolve
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
 )
+
+// ErrSpectrumXSingleRail is returned when an enabled Spectrum-X profile selects single rail.
+var ErrSpectrumXSingleRail = errors.New("--spectrum-x requires multirail=true")
 
 // ValidateResolvedConfig is the Phase 2 cohort validator. It runs
 // AFTER `ApplyHardwareDefaults` + `ApplyOptionsToConfig`, against the
@@ -119,7 +123,7 @@ func validateSpectrumXCohort(cfg *config.LaunchKitConfig) error {
 		return fmt.Errorf("--spectrum-x requires sriov deployment, got %q", cfg.Profile.Deployment)
 	}
 	if !cfg.Profile.Multirail {
-		return fmt.Errorf("--spectrum-x requires multirail=true")
+		return ErrSpectrumXSingleRail
 	}
 	if cfg.Profile.Routing != "" && cfg.Profile.Routing != config.RoutingDestinationBased {
 		return fmt.Errorf("--routing does not apply to Spectrum-X profiles; use %s or remove the field",

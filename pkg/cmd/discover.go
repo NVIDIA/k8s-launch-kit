@@ -95,7 +95,7 @@ deploying its DPF bundle.`,
 				runTargetCommand(cmd, target.Discover, dpftarget.NewDiscoverAdapter(dpftarget.Request{Inventory: dpfInventoryPath, UserConfig: userConfig, UseCase: useCase, OutputPath: saveClusterConfig, ExplicitOutput: cmd.Flags().Changed("save-cluster-config")}))
 				return
 			}
-			opts := mustCollectConfigFlags(cmd, discoverConfigOptions)
+			opts := collectConfigFlags(cmd, discoverConfigOptions, args)
 			opts.ConfigDir = configDir
 			opts.DiscoverClusterConfig = true
 			opts.DiscoverOnly = true

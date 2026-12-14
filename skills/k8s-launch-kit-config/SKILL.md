@@ -13,6 +13,12 @@ metadata:
 
 Understand, create, or edit l8k configuration files.
 
+For individual Host overrides, repeat `--set path=value` on discover, generate,
+or the root pipeline. Check `l8k schema` for supported paths by command.
+For example, `--set sriov.numVfs=16` sets an integer and
+`--set 'networkOperator.imagePullSecrets=[]'` clears a list. Discovery saves
+the override. Generation records it in the bundle and preserves the input.
+
 Host config files accept partial sections. Use the documented field names and
 types inside each section, and put site-specific metadata in a separate
 top-level section. See the [configuration reference](../../docs/reference/configuration.md).

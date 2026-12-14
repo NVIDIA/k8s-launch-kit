@@ -104,7 +104,7 @@ For the Host target, optionally deploy the generated manifests with --deploy.`,
 			runTargetCommand(cmd, target.Generate, dpftarget.NewGenerateAdapter(dpftarget.GenerateRequest{Inventory: dpfInventoryPath, UserConfig: userConfig, UseCase: useCase, OutputPath: saveDeploymentFiles, Deploy: deploy}))
 			return
 		}
-		opts := mustCollectConfigFlags(cmd, generateConfigOptions)
+		opts := collectConfigFlags(cmd, generateConfigOptions, args)
 		opts.LaunchKitVersion = Version
 		opts.ConfigDir = configDir
 		opts.UserConfig = userConfig

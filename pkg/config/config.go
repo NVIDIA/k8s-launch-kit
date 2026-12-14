@@ -417,6 +417,40 @@ type SriovConfig struct {
 	NetworkName       string `yaml:"networkName"`
 }
 
+// ValidateSriovConfig checks SR-IOV settings shared by resolution and rendering.
+func ValidateSriovConfig(cfg *SriovConfig) error {
+	if cfg == nil {
+		return nil
+	}
+	if cfg.NumVfs < 0 {
+		return fmt.Errorf("sriov.numVfs must be nonnegative")
+	}
+	if cfg.ResourceName != "" {
+		if problems := k8svalidation.IsQualifiedName("nvidia.com/" + cfg.ResourceName); len(problems) != 0 {
+			return fmt.Errorf("invalid sriov.resourceName: %s", strings.Join(problems, ", "))
+		}
+	}
+	return ValidateSriovMTU(cfg)
+}
+
+// ValidateNetworkNamespaces checks the names used as manifest and file identities.
+func ValidateNetworkNamespaces(names []string) error {
+	if len(names) == 0 {
+		return fmt.Errorf("networkNamespaces must contain at least one namespace")
+	}
+	seen := map[string]bool{}
+	for _, name := range names {
+		if problems := k8svalidation.IsDNS1123Label(name); len(problems) != 0 {
+			return fmt.Errorf("invalid networkNamespaces entry %q: %s", name, strings.Join(problems, ", "))
+		}
+		if seen[name] {
+			return fmt.Errorf("duplicate networkNamespaces entry %q", name)
+		}
+		seen[name] = true
+	}
+	return nil
+}
+
 // ValidateSriovMTU accepts zero to omit a policy MTU and positive values to set it.
 func ValidateSriovMTU(cfg *SriovConfig) error {
 	if cfg == nil {

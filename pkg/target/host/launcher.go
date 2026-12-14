@@ -24,10 +24,12 @@ import (
 
 	"github.com/nvidia/k8s-launch-kit/pkg/app"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
+	"github.com/nvidia/k8s-launch-kit/pkg/configflags"
 	apperrors "github.com/nvidia/k8s-launch-kit/pkg/errors"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/releases"
 	"github.com/nvidia/k8s-launch-kit/pkg/options"
+	"github.com/nvidia/k8s-launch-kit/pkg/resolve"
 	"github.com/nvidia/k8s-launch-kit/pkg/target"
 )
 
@@ -214,6 +216,13 @@ func ValidateSpectrumXSyntax(opts *options.Options) error {
 	}
 	if opts.SPCXVersion != "" && !slices.Contains(config.SupportedSPCXVersions, opts.SPCXVersion) {
 		return fmt.Errorf("invalid --spectrum-x value %q; supported: %v", opts.SPCXVersion, config.SupportedSPCXVersions)
+	}
+	if opts.SpectrumX {
+		for _, override := range configflags.Infer(*opts).Overrides {
+			if override.Path == "profile.multirail" && override.Value == false {
+				return resolve.ErrSpectrumXSingleRail
+			}
+		}
 	}
 	if opts.MultiplaneMode != "" && !slices.Contains(config.SupportedMultiplaneModes, opts.MultiplaneMode) {
 		return fmt.Errorf("invalid --multiplane-mode %q; supported: %v", opts.MultiplaneMode, config.SupportedMultiplaneModes)
