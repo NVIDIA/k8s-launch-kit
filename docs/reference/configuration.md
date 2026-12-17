@@ -620,7 +620,7 @@ ranges. Standalone `validate` is not a replacement for this deployment guard.
 
 | Section | Fields |
 | --- | --- |
-| `sriov` | `ethernetMtu`, `infinibandMtu`, `numVfs`, `priority`, `resourceName`, `networkName`. |
+| `sriov` | `ethernetMtu`, `infinibandMtu`, `numVfs`, `priority`, `resourceName`, `networkName`, `disableDrain` (OpenShift). |
 | `hostdev` | `resourceName`, `networkName`. |
 | `rdmaShared` | `resourceName`, `hcaMax`. |
 | `ipoib` | `networkName`. |
@@ -868,3 +868,8 @@ external installation. The generated install manifest carries the retention
 annotation.
 
 See [OpenShift host deployments](../user/openshift.md) for operator prerequisites, separate namespace defaults, supported profiles, and validation behavior. `sriov.operatorNamespace`, `nfd.operatorNamespace`, `nfd.configurationName`, and `maintenance.operatorNamespace` can override their OpenShift defaults.
+
+`sriov.disableDrain` renders `SriovOperatorConfig.spec.disableDrain`. When the field is absent,
+discovery sets it to `true` if `infrastructure/cluster` reports `controlPlaneTopology: SingleReplica`,
+because SR-IOV drains of the only control-plane node cannot complete. Set it explicitly to override
+detection.
