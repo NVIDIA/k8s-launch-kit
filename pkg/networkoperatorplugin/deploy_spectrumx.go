@@ -7,6 +7,7 @@ package networkoperatorplugin
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
@@ -17,6 +18,38 @@ import (
 )
 
 const spectrumXTemplateCRD = "nicconfigurationtemplates.configuration.net.nvidia.com"
+
+func isDMSPlan(obj *unstructured.Unstructured) bool {
+	return obj.GetAPIVersion() == "dms.nvidia.com/v1alpha1" && obj.GetKind() == "DMSPlanParams"
+}
+
+// Standalone bundles can use different filenames. Only move the referenced
+// ConfigMaps and plans ahead of the other manifests, preserving their order.
+func orderDMSInputs(objects []*unstructured.Unstructured) []*unstructured.Unstructured {
+	var plans, blueprints, rest []*unstructured.Unstructured
+	refs := make(map[client.ObjectKey]bool)
+	for _, obj := range objects {
+		if isDMSPlan(obj) {
+			plans = append(plans, obj)
+			name, _, _ := unstructured.NestedString(obj.Object, "spec", "blueprintRef")
+			refs[client.ObjectKey{Namespace: obj.GetNamespace(), Name: name}] = true
+		}
+	}
+	if len(plans) == 0 {
+		return objects
+	}
+	for _, obj := range objects {
+		switch {
+		case isDMSPlan(obj):
+			continue
+		case obj.GetAPIVersion() == "v1" && obj.GetKind() == "ConfigMap" && refs[client.ObjectKeyFromObject(obj)]:
+			blueprints = append(blueprints, obj)
+		default:
+			rest = append(rest, obj)
+		}
+	}
+	return slices.Concat(blueprints, plans, rest)
+}
 
 // validateSpectrumXDeploymentAPI checks the bundle's requirements against the
 // live CRD after NCP reconciliation has installed or upgraded it. Inspecting the

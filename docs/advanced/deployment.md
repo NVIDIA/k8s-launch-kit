@@ -173,8 +173,12 @@ After Helm and preflight, deployment follows this order:
    the `platformType` string field. This runs after policy bootstrap installs the
    CRD and before applying any remaining manifests. Missing APIs or failed reads
    stop deployment, including dry-run, external Helm and overwrite modes.
-4. Apply every remaining manifest without serial waits so controllers reconcile concurrently.
-5. Poll each applied additional resource until it is `READY` or `ERROR`.
+4. For RA3.2, apply the referenced blueprint ConfigMaps and wait for each
+   `DMSPlanParams` to resolve its host bindings against the current blueprint.
+   Dry-run skips the wait. An invalid plan or an expired deployment deadline
+   stops the run before the NIC configuration templates and rail pools are applied.
+5. Apply the remaining manifests concurrently and verify every additional resource,
+   including the plan, until it is `READY` or `ERROR`.
 
 The RA2.4 capability check requires read access to the cluster-scoped
 `nicconfigurationtemplates.configuration.net.nvidia.com` CRD. Dry-run cannot

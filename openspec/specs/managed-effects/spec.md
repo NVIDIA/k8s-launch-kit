@@ -357,6 +357,23 @@ preflight remediation effects are retained if this check fails.
 - **THEN** HBN-BGP discovery reports a specific blocking prerequisite and deployment rejects it before provisioning effects. Release-owned compatibility does not waive fresh current-round shutdown/task/copy-state checks at reset time.
 
 
+### Requirement: DMS host bindings before NIC configuration
+
+When deploying a bundle with DMSPlanParams, Launch Kit SHALL apply its bundled
+blueprint ConfigMaps first and wait for current plan bindings before submitting
+NIC templates and rail pools. The wait uses the deployment context and the same
+plan validator as final verification. Server dry-run SHALL skip the wait.
+
+#### Scenario: Discovery still in progress
+
+- **WHEN** a plan has pending host bindings and the deployment deadline expires
+- **THEN** deploy stops before submitting the NIC templates and rail pools, retaining the inputs already applied.
+
+#### Scenario: Plan ready
+
+- **WHEN** host bindings and blueprint digest are current
+- **THEN** deploy submits dependent manifests and verifies reconciliation, including per-NIC applied revisions.
+
 ## Baseline and limits
 
 The DPF native execution primitives implement create-or-verify for retained

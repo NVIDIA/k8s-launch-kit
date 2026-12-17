@@ -197,6 +197,11 @@ A plan uses the rail pool's node selector and derived platform. The operator
 chooses a matching blueprint target map or assigns rails by PCI when none
 matches. Review rail order and CIDR allocations against the switch topology.
 
+During deployment Launch Kit waits for current host bindings before applying
+the NIC templates and rail pool. If deployment stays at `PendingBindings`,
+inspect `status.targetMapByHost` on the plan and the Spectrum-X daemon logs
+on the affected workers. Use `--deploy-timeout` to bound the wait.
+
 The default plan name is the ConfigMap name. Set `dmsPlanName` to reuse an
 existing plan when changing blueprints. Two plans cannot select the same node.
 Use `dmsParameters` for additional string values accepted by your profile.
