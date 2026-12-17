@@ -466,7 +466,7 @@ func ValidateSriovMTU(cfg *SriovConfig) error {
 }
 
 type SpectrumXConfig struct {
-	// OVSConfig overrides ovs-vswitchd other_config entries for RA2.4 and RA3.1.
+	// OVSConfig overrides ovs-vswitchd other_config entries for RA2.4, RA3.1 and RA3.2.
 	OVSConfig   map[string]string                   `yaml:"ovsConfig,omitempty"`
 	Overlay     string                              `yaml:"overlay"` // "none"
 	SinglePlane *SpectrumXInterfaceNamePrefixConfig `yaml:"singlePlane,omitempty"`
@@ -888,7 +888,7 @@ func (p Profile) MarshalYAML() (interface{}, error) {
 
 type ProfileSpectrumX struct {
 	Enable               bool   `yaml:"enable"`         // must be true for Spectrum-X profiles to match
-	SPCXVersion          string `yaml:"spcxVersion"`    // RA2.1, RA2.2, RA2.3, RA2.4 or RA3.1
+	SPCXVersion          string `yaml:"spcxVersion"`    // RA2.1, RA2.2, RA2.3, RA2.4, RA3.1 or RA3.2
 	MultiplaneMode       string `yaml:"multiplaneMode"` // none, swplb, hwplb
 	NumberOfPlanes       int    `yaml:"numberOfPlanes"` // 1, 2, 4 or 8
 	TopologyType         string `yaml:"topologyType,omitempty"`
@@ -899,13 +899,17 @@ type ProfileSpectrumX struct {
 	ResolvedTopologyFile string `yaml:"-"`
 	UseDRA               bool   `yaml:"useDRA"`                  // enable DRA ResourceClaimTemplate-based workload allocation
 	ConfigMapName        string `yaml:"configMapName,omitempty"` // inferred from full ConfigMap input; required for raw RA2.3 data
-	Profile              string `yaml:"profile,omitempty"`       // legacy RA2.3 profile body or full RA2.4/RA3.1 doSPCX ConfigMap
+	Profile              string `yaml:"profile,omitempty"`       // legacy RA2.3 profile body or full doSPCX ConfigMap
+
+	DMSPlanName   string            `yaml:"dmsPlanName,omitempty"`   // defaults to the blueprint ConfigMap name
+	DMSProfile    string            `yaml:"dmsProfile,omitempty"`    // optional RA3.2 blueprint profile override
+	DMSParameters map[string]string `yaml:"dmsParameters,omitempty"` // additional RA3.2 plan parameters
 }
 
 // SpectrumXGroupConfig combines derived platform metadata and explicit rail assignments.
 type SpectrumXGroupConfig struct {
 	PlatformType  string      `yaml:"platformType"`            // derived from MachineType/GPUType; recomputed during discovery and resolution
-	SwPlaneByRail map[int]int `yaml:"swPlaneByRail,omitempty"` // RA2.4/RA3.1 software-plane assignments keyed by existing east-west rail ID
+	SwPlaneByRail map[int]int `yaml:"swPlaneByRail,omitempty"` // doSPCX software-plane assignments keyed by existing east-west rail ID
 	// InterfaceNames is derived from the selected mode, naming overrides and
 	// platform. Discovery persists it; resolution refreshes it before rendering.
 	InterfaceNames *SpectrumXInterfaceNamePrefixConfig `yaml:"interfaceNames,omitempty"`
@@ -1231,7 +1235,7 @@ func validateDOCADriverConfig(driver *DOCADriverConfig) error {
 // SupportedSPCXVersions lists the Spectrum-X RA versions for which l8k can
 // emit non-`none` multiplane configurations. Release compatibility and defaults
 // are defined by the shared SPC-X release policy. Order is preserved in errors.
-var SupportedSPCXVersions = []string{"RA2.1", "RA2.2", "RA2.3", "RA2.4", "RA3.1"}
+var SupportedSPCXVersions = []string{"RA2.1", "RA2.2", "RA2.3", "RA2.4", "RA3.1", "RA3.2"}
 
 // SupportedMultiplaneModes lists the Spectrum-X multiplane modes the CLI
 // accepts. `none` collapses to one plane; `swplb` and `hwplb` require

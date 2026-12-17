@@ -1,0 +1,28 @@
+name: Spectrum-X Multi-Rail (RA3.2)
+plugin: network-operator
+profileRequirements:
+  fabric: ethernet
+  deployment: sriov
+  spectrumX:
+    spcxVersion: "RA3.2"
+    multiplaneMode: ["swplb", "hwplb", "none"]
+  multirail: true
+  minNetworkOperatorRelease: "27.1"
+nodeCapabilities:
+  sriov: true
+  rdma: true
+description: |
+  Spectrum-X RA3.2 uses one blueprint and a shared DMS plan for
+  NIC configuration and the rail pool.
+deploymentGuide: spectrum-x.rst
+templates:
+  - ../spectrum-x-ra3.1/00-values.yaml
+  - ../spectrum-x-ra3.1/10-nicclusterpolicy.yaml
+  - ../spectrum-x-ra3.1/25-nicinterfacenametemplate.yaml
+  - ../spectrum-x-ra3.1/28-spectrumxprofile-configmap.yaml
+  - 29-dmsplanparams.yaml
+  - 30-nicconfigurationtemplate.yaml
+  - ../spectrum-x-ra3.1/60-cidrpool.yaml
+  - ../spectrum-x-ra3.1/80-spectrumxrailpoolconfig.yaml
+  - ../spectrum-x-ra3.1/85-resourceclaimtemplate.yaml
+  - ../spectrum-x-ra3.1/90-example-daemonset.yaml

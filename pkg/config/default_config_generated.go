@@ -148,7 +148,7 @@ var defaultConfigYAML = []byte(
 	"macvlan:\n" +
 	"  networkName: macvlan-network # with multiple networks, -rail-0, -rail-1, etc. suffixes are added to the network name\n" +
 	"spectrumX:\n" +
-	"  # RA2.4/RA3.1 optional ovs-vswitchd other_config overrides. Omitted keys use operator defaults.\n" +
+	"  # Optional doSPCX ovs-vswitchd other_config overrides. RA3.2 uses the plan as its base.\n" +
 	"  ovsConfig: {}\n" +
 	"  overlay: none\n" +
 	"  singlePlane:\n" +

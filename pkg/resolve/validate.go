@@ -87,6 +87,9 @@ func ValidateResolvedConfig(cfg *config.LaunchKitConfig) error {
 		if cfg.Profile.SpectrumX.UseDRA {
 			return fmt.Errorf("useDRA is true but spectrumX.enable=false; set useDRA: false or enable Spectrum-X")
 		}
+		if cfg.Profile.SpectrumX.DMSPlanName != "" || cfg.Profile.SpectrumX.DMSProfile != "" || len(cfg.Profile.SpectrumX.DMSParameters) > 0 {
+			return fmt.Errorf("dmsPlanName, dmsProfile and dmsParameters require --spectrum-x RA3.2")
+		}
 		if cfg.Profile.SpectrumX.ConfigMapName != "" {
 			return fmt.Errorf("configMapName is set but spectrumX.enable=false; remove the field or set --spectrum-x")
 		}

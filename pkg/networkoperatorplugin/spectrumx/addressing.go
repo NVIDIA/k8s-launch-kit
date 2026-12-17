@@ -606,11 +606,11 @@ func poolRoutes(cidr string, spcx *config.ProfileSpectrumX) []string {
 
 // vrCrossRailRoute returns the IPv4 cross-rail route of a VR pool, derived from
 // the pool's per-NIC/rail /11 (cidr). The two NICs of a rail attach to separate
-// fabrics, so RA3.1 routes cross-rail traffic only to the pool's own software
+// fabrics, so RA3.1 and RA3.2 route cross-rail traffic only to the pool's own software
 // plane: the /9 of the NIC ID (NIC 0: S.0.0.0/9, NIC 1: S.128.0.0/9, where S is
 // the site's first octet). Earlier RAs keep the site-wide /8 covering both NICs.
 func vrCrossRailRoute(cidr string, spcx *config.ProfileSpectrumX) string {
-	if spcx.SPCXVersion == "RA3.1" {
+	if spcx.SPCXVersion == "RA3.1" || spcx.SPCXVersion == "RA3.2" {
 		return supernet(cidr, 9)
 	}
 	return supernet(cidr, 8)

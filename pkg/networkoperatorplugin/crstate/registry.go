@@ -45,6 +45,8 @@ func NewDefault() *Registry {
 	registerSriovValidators(r)
 	registerNicConfigValidators(r)
 	registerSpectrumXValidators(r)
+	r.Register(dmsPlanGVK, dmsPlanValidator)
+	r.Register(schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}, configMapValidator)
 	return r
 }
 
@@ -85,7 +87,7 @@ func (r *Registry) Validate(ctx context.Context, c client.Client, obj *unstructu
 //   - true  — validator reads `obj.status.*` directly (NCP/NNP/the
 //     three Mellanox Network Kinds, NicConfigurationTemplate /
 //     NicFirmwareTemplate status.nicDevices, SpectrumXRailPoolConfig
-//     v1alpha2). Until the controller writes status back the RV stays
+//     v1alpha2, DMSPlanParams). Until the controller writes status back the RV stays
 //     at the apply-time value, and the validator would return stale
 //     data from the previous reconcile. Gate the verdict until live RV
 //     moves past apply-time RV.
@@ -111,6 +113,9 @@ func NeedsObservationGate(gvk schema.GroupVersionKind) bool {
 			"HostDeviceNetwork", "IPoIBNetwork", "MacvlanNetwork":
 			return true
 		}
+	}
+	if gvk == dmsPlanGVK {
+		return true
 	}
 	if gvk.Group == spcxGroup && gvk.Version == spcxVersionAlpha2 && gvk.Kind == spcxKindRailPoolConfig {
 		return true

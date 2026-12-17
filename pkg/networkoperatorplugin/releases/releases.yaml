@@ -71,15 +71,15 @@ releases:
       image: nvcr.io/nvidia/doca/doca:full-rt-cuda13.3.0-3.6.0-runtime-host
   "27.1":
     networkOperator:
-      version: v27.1.0-beta.1
-      componentVersion: network-operator-v27.1.0-beta.1
+      version: v27.1.0-beta.2
+      componentVersion: network-operator-v27.1.0-beta.2
       repository: nvcr.io/nvstaging/mellanox
       operatorRepository: nvcr.io/nvstaging/mellanox
       helmRepoURL: https://helm.ngc.nvidia.com/nvstaging/mellanox
     docaDriver:
-      version: doca4.0.0-27.01-016000-0
+      version: doca4.0.0-27.01-019000-0
     xPlane:
-      repository: nvcr.io/nvidia/doca
-      version: 3.6.0060
+      repository: nvcr.io/nvstaging/doca
+      version: 4.0.0032
     validation:
       image: nvcr.io/nvidia/doca/doca:full-rt-cuda13.3.0-3.6.0-runtime-host

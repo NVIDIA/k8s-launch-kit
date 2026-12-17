@@ -121,6 +121,7 @@ Four RA versions are supported, picked by the value of `--spectrum-x` together w
 |---------|------------------|-----------------------|------------------------------------------------------------------|
 | `RA2.4` | 26.10 and newer catalogued releases | `spectrum-x-ra2.4` | v1alpha2 rail pool plus required doSPCX bundle and per-source platformType |
 | `RA3.1` | 26.10 and newer catalogued releases | `spectrum-x-ra3.1` | v1alpha2 rail pool plus required doSPCX bundle and per-source platformType |
+| `RA3.2` | 27.1 and newer catalogued releases | `spectrum-x-ra3.2` | Blueprint ConfigMap and shared DMS plan |
 | `RA2.3` | 26.7 only        | `spectrum-x` | v1alpha2 rail pool plus required profile ConfigMap |
 | `RA2.2` | 26.4 only        | `spectrum-x-ra2.2`          | Single v1alpha2 `SpectrumXRailPoolConfig` with `railTopology[]`  |
 | `RA2.1` | 26.1 only        | `spectrum-x-ra2.1`    | Full SR-IOV operator chain + v1alpha1 `SpectrumXRailPoolConfig`  |
@@ -156,6 +157,12 @@ l8k validates the mode and planes combination at startup:
 
 Validation failures produce exit code 2 (validation error) with a descriptive
 error message.
+
+## RA3.2 on Network Operator 27.1
+
+Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
+The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
+rail pool share one DMS plan. See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
 
 ## RA2.4 and RA3.1 integration
 

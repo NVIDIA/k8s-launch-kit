@@ -1,0 +1,13 @@
+# Synthetic envelope for rendering tests.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test-blueprint
+  namespace: original
+  annotations:
+    example.org/source: test
+data:
+  blueprint.yaml: |
+    formatVersion: dospcx/v1
+    family: test
+    entryProfile: test

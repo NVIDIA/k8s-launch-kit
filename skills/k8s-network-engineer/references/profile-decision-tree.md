@@ -66,13 +66,14 @@ profile's `profileRequirements`.
   SriovIBNetwork, NicInterfaceNameTemplate, test DaemonSet
 - **Keywords**: InfiniBand, IB, SR-IOV, HPC, AI training, large-scale
 
-### 6. Spectrum-X Multi-Rail (RA2.3, RA2.4, and RA3.1)
+### 6. Spectrum-X Multi-Rail (RA2.3, RA2.4, RA3.1 and RA3.2)
 
-- **Directory**: `profiles/spectrum-x/` for RA2.3, `profiles/spectrum-x-ra2.4/` for RA2.4, `profiles/spectrum-x-ra3.1/` for RA3.1
+- **Directory**: `profiles/spectrum-x/` for RA2.3, `profiles/spectrum-x-ra2.4/` for RA2.4, `profiles/spectrum-x-ra3.1/` for RA3.1 and `profiles/spectrum-x-ra3.2/` for RA3.2
 - **Requirements**: `fabric=ethernet`, `deployment=sriov`, `multirail=true`,
-  `spectrumX.spcxVersion` in `[RA2.3, RA2.4, RA3.1]`, `spectrumX.multiplaneMode` in
+  `spectrumX.spcxVersion` in `[RA2.3, RA2.4, RA3.1, RA3.2]`, `spectrumX.multiplaneMode` in
   `[swplb, hwplb, none]`. RA2.3 requires Network Operator 26.7;
   RA2.4 and RA3.1 require 26.10 or a newer catalogued release and a full doSPCX bundle.
+  RA3.2 requires 27.1 or later and a structured blueprint ConfigMap.
 - **Node capabilities**: `sriov: true`, `rdma: true`
 - **Use cases**: Multi-tenant AI cloud, Spectrum-X ethernet fabric with OVS
   hardware offload, BF3 SuperNIC deployments, CX8 with any multiplane mode

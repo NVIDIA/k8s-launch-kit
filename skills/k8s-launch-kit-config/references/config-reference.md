@@ -355,7 +355,7 @@ profile:
     # string | no default: select an RA when enabling Spectrum-X
     # Spectrum-X reference architecture version. Supported: RA2.1 (Network
     # Operator 26.1), RA2.2 (26.4), RA2.3 (26.7; legacy profile data), or
-    # RA2.4 and RA3.1 (26.10 and newer catalogued releases; full doSPCX bundle). Set via the
+    # RA2.4/RA3.1 (26.10+, archive) or RA3.2 (27.1+, blueprint). Set via the
     # value of --spectrum-x on the CLI.
     # spcxVersion: "RA2.2"
 
@@ -462,6 +462,12 @@ clusterConfig:
     #   - nv_peer_mem
     #   - nvidia_peermem
 ```
+
+## RA3.2 on Network Operator 27.1
+
+Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
+The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
+rail pool share one DMS plan. See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
 
 ## RA2.4 and RA3.1 integration
 

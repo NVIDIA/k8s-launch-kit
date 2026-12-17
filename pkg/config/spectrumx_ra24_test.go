@@ -156,3 +156,32 @@ func TestVRIPv6SiteIDRoundTrip(t *testing.T) {
 		require.Equal(t, original, decoded)
 	}
 }
+
+func TestRA32RequiresBlueprint(t *testing.T) {
+	require.Equal(t, "27.1", DefaultSPCXReleaseFor("RA3.2"))
+	require.NoError(t, ValidateSPCXRelease("RA3.2", "27.1"))
+	require.Error(t, ValidateSPCXRelease("RA3.2", "26.10"))
+	raw, err := os.ReadFile("testdata/dms-blueprint.yaml")
+	require.NoError(t, err)
+	spcx := &ProfileSpectrumX{SPCXVersion: "RA3.2", Profile: string(raw)}
+	require.NoError(t, NormalizeSpectrumXProfileConfig(spcx))
+	require.Equal(t, string(raw), spcx.Profile)
+	require.Equal(t, "test-blueprint", spcx.ConfigMapName)
+	require.NoError(t, ValidateSpectrumXProfileFormat(spcx))
+	spcx.SPCXVersion = "RA3.1"
+	require.ErrorContains(t, ValidateSpectrumXProfileFormat(spcx), "requires RA3.2")
+	spcx.SPCXVersion = "RA3.2"
+	for _, key := range []string{"planes", "num_vfs", "overlay", "deployment_mode", "xplane_patch_ports"} {
+		spcx.DMSParameters = map[string]string{key: "custom"}
+		require.ErrorContains(t, ValidateSpectrumXProfileFormat(spcx), key)
+	}
+	spcx.DMSParameters = nil
+	spcx.Profile = string(raw) + "    formatVersion: other/v2\n"
+	require.ErrorContains(t, ValidateSpectrumXProfileFormat(spcx), "dospcx/v1")
+	archive, err := os.ReadFile("testdata/dospcx-configmap.yaml")
+	require.NoError(t, err)
+	spcx.Profile = string(archive)
+	spcx.ConfigMapName = ""
+	require.NoError(t, NormalizeSpectrumXProfileConfig(spcx))
+	require.ErrorContains(t, ValidateSpectrumXProfileFormat(spcx), "blueprint ConfigMap")
+}

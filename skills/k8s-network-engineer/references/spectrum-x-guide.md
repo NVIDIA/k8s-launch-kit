@@ -11,6 +11,7 @@ qualification boundaries. The configuration resolver enforces these pairs:
 | RA2.3 | 26.7 | `profiles/spectrum-x/` | v1alpha2 rail-pool CR and profile ConfigMap |
 | RA2.4 | 26.10 and newer catalogued releases | `profiles/spectrum-x-ra2.4/` | v1alpha2 rail-pool CR, doSPCX bundle and per-source platformType |
 | RA3.1 | 26.10 and newer catalogued releases | `profiles/spectrum-x-ra3.1/` | v1alpha2 rail-pool CR, doSPCX bundle and per-source platformType |
+| RA3.2 | 27.1 and newer catalogued releases | `profiles/spectrum-x-ra3.2/` | Blueprint ConfigMap and shared DMS plan |
 
 Spectrum-X requires Ethernet, SR-IOV, and multirail. An invalid RA/release pair
 fails validation; it does not fall back to an ordinary profile. RA2.3 requires
@@ -69,6 +70,12 @@ Inspect full preflight conflicts before overwrite; scope is not restricted to
 l8k-owned annotations or the selected groups. Qualification requires successful
 allocation and the intended connectivity coverage on the target hardware.
 Spectrum-X has no qualified OpenShift profile in this build.
+
+## RA3.2 on Network Operator 27.1
+
+Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
+The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
+rail pool share one DMS plan. See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
 
 ## RA2.4 and RA3.1 integration
 

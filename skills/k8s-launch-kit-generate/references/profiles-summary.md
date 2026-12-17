@@ -129,6 +129,12 @@ qualification from rendering/server-dry-run coverage for the other profiles.
 Inspect each variant's `profile.yaml`; Kubernetes Helm/requestor assumptions
 do not carry over to the externally installed Red Hat SR-IOV Operator.
 
+## RA3.2 on Network Operator 27.1
+
+Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
+The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
+rail pool share one DMS plan. See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
+
 ## RA2.4 and RA3.1 integration
 
 RA2.3 is limited to Network Operator 26.7; RA2.4 and RA3.1 default to 26.10 and

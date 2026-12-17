@@ -97,9 +97,9 @@ type Options struct {
 	IPVersion      string `flag:"ip-version" config:"profile.spectrumX.ipVersion" scopes:"root,generate,discover" usage:"Spectrum-X address family: ipv4 or ipv6"`
 	TopologyFile   string `flag:"topology-file" config:"profile.spectrumX.topologyFile" scopes:"root,generate,discover" usage:"Path to a Spectrum-X reference-generator or NVIDIA AIR topology JSON file"`
 	// SpectrumXConfig points to a legacy ConfigMap or raw data.profile YAML for
-	// RA2.3, or a full doSPCX data-bundle ConfigMap for RA2.4 and RA3.1.
+	// RA2.3, or a full doSPCX archive or blueprint ConfigMap.
 	// SpectrumXConfigMapName is required only for a raw legacy profile body.
-	SpectrumXConfig        string `flag:"spectrum-x-config" config:"profile.spectrumX.profile,profile.spectrumX.configMapName" resolve:"spectrum-x-config" scopes:"root,generate,discover" usage:"Path to RA2.3 legacy profile (ConfigMap or raw data.profile) or RA2.4/RA3.1 full doSPCX ConfigMap"`
+	SpectrumXConfig        string `flag:"spectrum-x-config" config:"profile.spectrumX.profile,profile.spectrumX.configMapName" resolve:"spectrum-x-config" scopes:"root,generate,discover" usage:"Path to RA2.3 legacy profile (ConfigMap or raw data.profile) or full ConfigMap (RA2.4/RA3.1 doSPCX archive, RA3.2 blueprint)"`
 	SpectrumXConfigMapName string `flag:"spectrum-x-configmap-name" config:"profile.spectrumX.configMapName" scopes:"root,generate,discover" usage:"ConfigMap name used when --spectrum-x-config contains raw data.profile YAML"`
 	// Groups limits `l8k generate` to the named source groups (matched
 	// case-sensitively against `clusterConfig[].identifier`). Comma-separated

@@ -127,6 +127,7 @@ var crScopeByKind = map[string]CRScope{
 	"SriovNetworkNodePolicy":  ScopeSimpleSelect,
 	"SriovNetworkPoolConfig":  ScopeSimpleSelect,
 	"SpectrumXRailPoolConfig": ScopeSimpleSelect,
+	"DMSPlanParams":           ScopeSimpleSelect,
 
 	// Per-source — body depends on machine-specific data like PCI
 	// addresses; never merged across source groups.

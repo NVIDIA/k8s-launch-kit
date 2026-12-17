@@ -219,3 +219,25 @@ var _ = ginkgo.Describe("Spectrum-X deployment API compatibility", func() {
 		gomega.Expect(schemaChecked).To(gomega.BeTrue())
 	})
 })
+
+var _ = ginkgo.Describe("RA3.2 deployment API compatibility", func() {
+	ginkgo.It("requires all three served plan fields before applying the bundle", func() {
+		var objects []*unstructured.Unstructured
+		var crds []client.Object
+		for _, f := range []struct{ api, kind, field, crd string }{
+			{"dms.nvidia.com/v1alpha1", "DMSPlanParams", "blueprintRef", "dmsplanparams.dms.nvidia.com"},
+			{"configuration.net.nvidia.com/v1alpha1", "NicConfigurationTemplate", "planRef", ra24NCTCRDName},
+			{"spectrumx.nvidia.com/v1alpha2", "SpectrumXRailPoolConfig", "dmsPlanParamsRef", "spectrumxrailpoolconfigs.spectrumx.nvidia.com"},
+		} {
+			o := &unstructured.Unstructured{Object: map[string]any{"apiVersion": f.api, "kind": f.kind, "spec": map[string]any{f.field: "plan"}}}
+			objects = append(objects, o)
+			err := validateSpectrumXDeploymentAPI(context.Background(), ra24DeploymentClient(crds...), objects)
+			gomega.Expect(err).To(gomega.MatchError(gomega.ContainSubstring(f.field)))
+			crd := ra24DeploymentCRD(o.GroupVersionKind().Version, "string", true)
+			crd.Name = f.crd
+			crd.Spec.Versions[0].Schema.OpenAPIV3Schema.Properties["spec"] = apiextv1.JSONSchemaProps{Type: "object", Properties: map[string]apiextv1.JSONSchemaProps{f.field: {Type: "string"}}}
+			crds = append(crds, crd)
+		}
+		gomega.Expect(validateSpectrumXDeploymentAPI(context.Background(), ra24DeploymentClient(crds...), objects)).To(gomega.Succeed())
+	})
+})

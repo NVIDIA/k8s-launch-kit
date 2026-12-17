@@ -117,3 +117,10 @@ func TestReleaseKeyLessOrdersMalformedAndNumericKeysConsistently(t *testing.T) {
 	sort.Slice(keys, func(i, j int) bool { return releaseKeyLess(keys[i], keys[j]) })
 	assert.Equal(t, []string{"bad-a", "bad-z", "26.1", "26.7", "26.10"}, keys)
 }
+
+func TestLookupRelease271XPlane(t *testing.T) {
+	r, ok := LookupRelease("27.1")
+	require.True(t, ok)
+	require.Equal(t, "nvcr.io/nvstaging/doca", r.XPlane.Repository)
+	require.Equal(t, "4.0.0032", r.XPlane.Version)
+}

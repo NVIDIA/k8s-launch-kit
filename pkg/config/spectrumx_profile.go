@@ -27,13 +27,26 @@ import (
 const (
 	SpectrumXProfileLabel            = "network.nvidia.com/operator.nic-configuration.spectrum-x-profile"
 	SpectrumXProfileConfigMapDataKey = "profile"
+	DMSBlueprintKey                  = "blueprint.yaml"
+	DMSBlueprintLabel                = "network.nvidia.com/dms.blueprint"
 	DospcxDataFormat                 = "dospcx-data.tar.gz/v1"
 	DospcxArchiveKey                 = "dospcx-data.tar.gz"
 )
 
-// SpectrumXUsesDospcx reports whether an RA uses the doSPCX bundle contract.
+// PlanName keeps the plan and its consumers in sync across blueprint updates.
+func (spcx *ProfileSpectrumX) PlanName() string {
+	if spcx == nil {
+		return ""
+	}
+	if spcx.DMSPlanName != "" {
+		return spcx.DMSPlanName
+	}
+	return spcx.ConfigMapName
+}
+
+// SpectrumXUsesDospcx reports whether an RA uses a full doSPCX ConfigMap.
 func SpectrumXUsesDospcx(ra string) bool {
-	return ra == "RA2.4" || ra == "RA3.1"
+	return ra == "RA2.4" || ra == "RA3.1" || ra == "RA3.2"
 }
 
 // SpectrumXProfileConfigRequired reports whether the RA version must be
@@ -48,7 +61,7 @@ func SpectrumXProfileConfigRequired(ra string) bool {
 }
 
 // NormalizeSpectrumXProfileConfig accepts a legacy profile ConfigMap or raw
-// data.profile body, or a full doSPCX data-bundle ConfigMap. Legacy inputs are
+// data.profile body, or a full doSPCX archive or blueprint ConfigMap. Legacy inputs are
 // normalized to the profile body; doSPCX inputs retain their complete manifest.
 // Full ConfigMaps contribute metadata.name; rendering supplies the resolved
 // operator namespace and required label. RA compatibility is validated later.
@@ -88,7 +101,9 @@ func NormalizeSpectrumXProfileConfig(spcx *ProfileSpectrumX) error {
 	if strings.TrimSpace(cm.Metadata.Name) == "" {
 		return fmt.Errorf("spectrum-x profile ConfigMap input is missing metadata.name")
 	}
-	if cm.Data["format"] == "" && len(cm.BinaryData) == 0 && strings.TrimSpace(cm.Data[SpectrumXProfileConfigMapDataKey]) == "" {
+	_, blueprint := cm.Data[DMSBlueprintKey]
+	legacy := !blueprint && cm.Data["format"] == "" && len(cm.BinaryData) == 0
+	if legacy && strings.TrimSpace(cm.Data[SpectrumXProfileConfigMapDataKey]) == "" {
 		return fmt.Errorf("spectrum-x profile ConfigMap input is missing non-empty data.%s", SpectrumXProfileConfigMapDataKey)
 	}
 	if spcx.ConfigMapName != "" && spcx.ConfigMapName != cm.Metadata.Name {
@@ -97,7 +112,7 @@ func NormalizeSpectrumXProfileConfig(spcx *ProfileSpectrumX) error {
 	}
 
 	spcx.ConfigMapName = cm.Metadata.Name
-	if cm.Data["format"] == "" && len(cm.BinaryData) == 0 {
+	if legacy {
 		spcx.Profile = cm.Data[SpectrumXProfileConfigMapDataKey]
 	}
 	return nil
@@ -171,6 +186,32 @@ func ValidateSpectrumXProfileFormat(spcx *ProfileSpectrumX) error {
 	if err != nil {
 		return err
 	}
+	if spcx.SPCXVersion == "RA3.2" {
+		if !full || cm.APIVersion != "v1" || cm.Kind != "ConfigMap" || cm.Metadata.Name == "" ||
+			cm.Metadata.Name != spcx.ConfigMapName || cm.Data["format"] != "" || len(cm.BinaryData) != 0 {
+			return fmt.Errorf("RA3.2 requires a full v1 blueprint ConfigMap matching configMapName")
+		}
+		var header struct {
+			FormatVersion string `yaml:"formatVersion"`
+		}
+		if err := yaml.Unmarshal([]byte(cm.Data[DMSBlueprintKey]), &header); err != nil || header.FormatVersion != "dospcx/v1" {
+			return fmt.Errorf("RA3.2 requires data[%q] with formatVersion dospcx/v1", DMSBlueprintKey)
+		}
+		for _, key := range []string{"planes", "num_vfs", "overlay", "deployment_mode", "xplane_patch_ports"} {
+			if _, found := spcx.DMSParameters[key]; found {
+				return fmt.Errorf("profile.spectrumX.dmsParameters.%s is managed by Launch Kit or the operators", key)
+			}
+		}
+		return nil
+	}
+	if full {
+		if _, ok := cm.Data[DMSBlueprintKey]; ok {
+			return fmt.Errorf("blueprint ConfigMap requires RA3.2")
+		}
+	}
+	if spcx.DMSPlanName != "" || spcx.DMSProfile != "" || len(spcx.DMSParameters) != 0 {
+		return fmt.Errorf("dmsPlanName, dmsProfile and dmsParameters require RA3.2")
+	}
 	if !SpectrumXUsesDospcx(spcx.SPCXVersion) {
 		if full && (cm.Data["format"] != "" || len(cm.BinaryData) > 0) {
 			return fmt.Errorf("doSPCX ConfigMap requires RA2.4 or RA3.1")
@@ -193,7 +234,7 @@ func ValidateSpectrumXProfileFormat(spcx *ProfileSpectrumX) error {
 // RenderDospcxConfigMap preserves data/provenance but owns namespace and selector label.
 func RenderDospcxConfigMap(spcx *ProfileSpectrumX, namespace string) (string, error) {
 	if spcx == nil || !SpectrumXUsesDospcx(spcx.SPCXVersion) {
-		return "", fmt.Errorf("RA2.4 or RA3.1 doSPCX profile is required")
+		return "", fmt.Errorf("a doSPCX profile is required")
 	}
 	if err := ValidateSpectrumXProfileFormat(spcx); err != nil {
 		return "", err
@@ -206,7 +247,11 @@ func RenderDospcxConfigMap(spcx *ProfileSpectrumX, namespace string) (string, er
 	if cm.Metadata.Labels == nil {
 		cm.Metadata.Labels = map[string]string{}
 	}
-	cm.Metadata.Labels[SpectrumXProfileLabel] = ""
+	if spcx.SPCXVersion == "RA3.2" {
+		cm.Metadata.Labels[DMSBlueprintLabel] = ""
+	} else {
+		cm.Metadata.Labels[SpectrumXProfileLabel] = ""
+	}
 	data, err := yaml.Marshal(cm)
 	return string(data), err
 }

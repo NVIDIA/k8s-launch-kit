@@ -75,6 +75,9 @@ func nicTemplateValidator(kind templateKind) Validator {
 			return Result{State: StateError, Reason: fmt.Sprintf("get error: %v", err), Source: src}, err
 		}
 
+		if kind == templateKindConfiguration && !samePlanRef(obj, live, "planRef") {
+			return Result{State: StateInProgress, Reason: "waiting for desired planRef", Source: src}, nil
+		}
 		var matchedDeviceNames []string
 		if templateUsesMatchedDeviceStatus(kind) {
 			var err error
@@ -281,6 +284,15 @@ func deviceSpecReflectsTemplate(device, template *unstructured.Unstructured, kin
 	case templateKindConfiguration:
 		deviceConfig, found, err := unstructured.NestedMap(device.Object, "spec", "configuration")
 		if err != nil || !found {
+			return false, waiting
+		}
+
+		expectedPlan, _, err := unstructured.NestedString(template.Object, "spec", "planRef")
+		if err != nil {
+			return false, waiting
+		}
+		actualPlan, _, err := unstructured.NestedString(deviceConfig, "planRef")
+		if err != nil || actualPlan != expectedPlan {
 			return false, waiting
 		}
 

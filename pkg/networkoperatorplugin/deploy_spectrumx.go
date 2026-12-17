@@ -7,7 +7,7 @@ package networkoperatorplugin
 import (
 	"context"
 	"fmt"
-	"slices"
+	"strings"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
 
@@ -22,53 +22,77 @@ const spectrumXTemplateCRD = "nicconfigurationtemplates.configuration.net.nvidia
 // live CRD after NCP reconciliation has installed or upgraded it. Inspecting the
 // manifests also protects standalone deploy without a resolved-config sidecar.
 func validateSpectrumXDeploymentAPI(ctx context.Context, kubeClient client.Client, objects []*unstructured.Unstructured) error {
-	var versions []string
+	checked := make(map[string]bool)
 	for _, obj := range objects {
-		if obj == nil || obj.GetKind() != "NicConfigurationTemplate" || obj.GroupVersionKind().Group != "configuration.net.nvidia.com" {
+		if obj == nil {
 			continue
 		}
-		ra, _, err := unstructured.NestedString(obj.Object, "spec", "template", "spectrumXOptimized", "version")
-		if err != nil {
-			return fmt.Errorf("inspect %s Spectrum-X version: %w", obj.GetName(), err)
-		}
-		_, hasPlatform, err := unstructured.NestedString(obj.Object, "spec", "template", "spectrumXOptimized", "platformType")
-		if err != nil {
-			return fmt.Errorf("inspect %s Spectrum-X platformType: %w", obj.GetName(), err)
-		}
-		if !config.SpectrumXUsesDospcx(ra) && !hasPlatform {
-			continue
-		}
-		version := obj.GroupVersionKind().Version
-		if !slices.Contains(versions, version) {
-			versions = append(versions, version)
-		}
-	}
-	if len(versions) == 0 {
-		return nil
-	}
-	if kubeClient == nil {
-		return fmt.Errorf("a Kubernetes client is required to verify the RA2.4/RA3.1 NIC Configuration Operator API")
-	}
-	crd := &apiextv1.CustomResourceDefinition{}
-	if err := kubeClient.Get(ctx, client.ObjectKey{Name: spectrumXTemplateCRD}, crd); err != nil {
-		return fmt.Errorf("cannot verify RA2.4/RA3.1 support in CRD %s: %w", spectrumXTemplateCRD, err)
-	}
-	for _, requiredVersion := range versions {
-		supported := false
-		for _, version := range crd.Spec.Versions {
-			if version.Name != requiredVersion || !version.Served || version.Schema == nil || version.Schema.OpenAPIV3Schema == nil {
+		gvk := obj.GroupVersionKind()
+		var crdName, field string
+		switch gvk.Group + "/" + gvk.Kind {
+		case "dms.nvidia.com/DMSPlanParams":
+			crdName, field = "dmsplanparams.dms.nvidia.com", "spec.blueprintRef"
+		case "spectrumx.nvidia.com/SpectrumXRailPoolConfig":
+			if _, found, err := unstructured.NestedString(obj.Object, "spec", "dmsPlanParamsRef"); err != nil {
+				return err
+			} else if !found {
 				continue
 			}
-			field := *version.Schema.OpenAPIV3Schema
-			for _, key := range []string{"spec", "template", "spectrumXOptimized", "platformType"} {
-				field = field.Properties[key]
+			crdName, field = "spectrumxrailpoolconfigs.spectrumx.nvidia.com", "spec.dmsPlanParamsRef"
+		case "configuration.net.nvidia.com/NicConfigurationTemplate":
+			crdName = spectrumXTemplateCRD
+			if _, found, err := unstructured.NestedString(obj.Object, "spec", "planRef"); err != nil {
+				return err
+			} else if found {
+				field = "spec.planRef"
+			} else {
+				ra, _, err := unstructured.NestedString(obj.Object, "spec", "template", "spectrumXOptimized", "version")
+				if err != nil {
+					return fmt.Errorf("inspect %s Spectrum-X version: %w", obj.GetName(), err)
+				}
+				_, hasPlatform, err := unstructured.NestedString(obj.Object, "spec", "template", "spectrumXOptimized", "platformType")
+				if err != nil {
+					return fmt.Errorf("inspect %s Spectrum-X platformType: %w", obj.GetName(), err)
+				}
+				if !config.SpectrumXUsesDospcx(ra) && !hasPlatform {
+					continue
+				}
+				field = "spec.template.spectrumXOptimized.platformType"
 			}
-			supported = field.Type == "string"
-			break
+		default:
+			continue
 		}
-		if !supported {
-			return fmt.Errorf("installed NIC Configuration Operator CRD %s does not serve %s with string field spec.template.spectrumXOptimized.platformType; RA2.4/RA3.1 requires a compatible operator implementation and matching CRDs", spectrumXTemplateCRD, requiredVersion)
+		key := gvk.String() + "/" + field
+		if checked[key] {
+			continue
 		}
+		if err := requireSpectrumXField(ctx, kubeClient, crdName, gvk.Version, field); err != nil {
+			return err
+		}
+		checked[key] = true
 	}
 	return nil
+}
+
+func requireSpectrumXField(ctx context.Context, kubeClient client.Client, crdName, version, path string) error {
+	if kubeClient == nil {
+		return fmt.Errorf("a Kubernetes client is required to verify %s in %s", path, crdName)
+	}
+	crd := &apiextv1.CustomResourceDefinition{}
+	if err := kubeClient.Get(ctx, client.ObjectKey{Name: crdName}, crd); err != nil {
+		return fmt.Errorf("cannot verify %s in CRD %s: %w", path, crdName, err)
+	}
+	for _, v := range crd.Spec.Versions {
+		if v.Name != version || !v.Served || v.Schema == nil || v.Schema.OpenAPIV3Schema == nil {
+			continue
+		}
+		field := *v.Schema.OpenAPIV3Schema
+		for _, key := range strings.Split(path, ".") {
+			field = field.Properties[key]
+		}
+		if field.Type == "string" {
+			return nil
+		}
+	}
+	return fmt.Errorf("installed CRD %s does not serve %s with string field %s; install compatible operators and matching CRDs", crdName, version, path)
 }
