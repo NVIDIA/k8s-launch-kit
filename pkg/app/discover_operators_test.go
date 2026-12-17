@@ -295,6 +295,8 @@ func TestDiscoverOCPSingleReplicaDisablesSriovDrain(t *testing.T) {
 		{"explicit value wins", "sriov:\n  disableDrain: false\n", "SingleReplica", false, true, false},
 		{"empty topology warns", "", "", false, false, true},
 		{"missing infrastructure warns", "", "missing", false, false, true},
+		{"external topology warns", "", "External", false, false, true},
+		{"unexpected topology warns", "", "Unexpected", false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()

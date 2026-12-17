@@ -871,5 +871,6 @@ See [OpenShift host deployments](../user/openshift.md) for operator prerequisite
 
 `sriov.disableDrain` renders `SriovOperatorConfig.spec.disableDrain`. When the field is absent,
 discovery sets it to `true` if `infrastructure/cluster` reports `controlPlaneTopology: SingleReplica`,
-because SR-IOV drains of the only control-plane node cannot complete. Set it explicitly to override
-detection.
+because SR-IOV drains of the only control-plane node cannot complete. Discovery warns and leaves
+drains enabled if the topology is missing or not `SingleReplica` or `HighlyAvailable`. Set it
+explicitly to override detection.

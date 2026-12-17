@@ -308,5 +308,12 @@ func IsSingleReplicaControlPlane(ctx context.Context, c client.Client) (bool, er
 	if err != nil || topology == "" {
 		return false, fmt.Errorf("Infrastructure cluster has no status.controlPlaneTopology")
 	}
-	return topology == "SingleReplica", nil
+	switch topology {
+	case "SingleReplica":
+		return true, nil
+	case "HighlyAvailable":
+		return false, nil
+	default:
+		return false, fmt.Errorf("unsupported control-plane topology %q", topology)
+	}
 }
