@@ -106,7 +106,9 @@ stops and points back to these artifacts.
 Alternatively, `deploy --install-operators` applies the generated install
 artifacts (Namespace, then OperatorGroup, then Subscription) and waits for the
 operators to become ready before continuing. The wait is bounded by
-`--deploy-timeout`; `--dry-run` previews the apply and skips the wait. Existing
+`--deploy-timeout`; `--dry-run` previews the apply and skips the wait. A dry run
+installs nothing, so it still stops at the operator readiness check when the
+operators are not installed yet; preview the remaining bundle once they are. Existing
 installations are reused rather than duplicated, since discovery adopts their
 Subscription and OperatorGroup names.
 
