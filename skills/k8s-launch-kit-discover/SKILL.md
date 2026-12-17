@@ -531,7 +531,8 @@ prerequisites. Permission, transport, or ambiguous identity errors during
 readiness inspection still stop discovery. Generation with recorded unmet prerequisites needs
 `--manage-operators` (or saved `ocpOperatorInstall.manage: true`). Alternatively,
 install or repair the operators externally and rerun discovery. Deployment
-always checks current live readiness. Use explicit `clusterConfig[].workerNodes` in `--user-config` to bound discovery; the temporary discovery ServiceAccount gets privileged SCC use in its own namespace. Follow the complete prerequisite and review sequence in `docs/user/openshift.md`.
+always checks current live readiness. On a `SingleReplica` control plane, discovery
+sets `sriov.disableDrain: true` unless the user config already sets it. Use explicit `clusterConfig[].workerNodes` in `--user-config` to bound discovery; the temporary discovery ServiceAccount gets privileged SCC use in its own namespace. Follow the complete prerequisite and review sequence in `docs/user/openshift.md`.
 
 ## RA2.4 and RA3.1 integration
 

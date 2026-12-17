@@ -10,7 +10,7 @@ spec:
     {{- if .DOCADriver.Enable }}
     network.nvidia.com/operator.mofed.wait: "false"
     {{- end }}
-  disableDrain: false
+  disableDrain: {{ .Sriov.DisableDrain }}
   {{- if and .NicConfigurationOperator .NicConfigurationOperator.DeployNicConfigurationTemplate }}
   disablePlugins:
     - mellanox

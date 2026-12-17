@@ -415,6 +415,7 @@ type SriovConfig struct {
 	Priority          int    `yaml:"priority"`
 	ResourceName      string `yaml:"resourceName"`
 	NetworkName       string `yaml:"networkName"`
+	DisableDrain      bool   `yaml:"disableDrain,omitempty"`
 }
 
 // ValidateSriovConfig checks SR-IOV settings shared by resolution and rendering.

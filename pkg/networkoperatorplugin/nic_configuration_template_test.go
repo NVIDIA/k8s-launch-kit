@@ -529,3 +529,19 @@ func TestStandardInterfaceNamingForSingleSelectedGroup(t *testing.T) {
 		}
 	}
 }
+
+func TestOCPSriovOperatorConfigDisableDrain(t *testing.T) {
+	for _, disable := range []bool{false, true} {
+		cfg := standardNicConfigurationConfig(t, config.FlavorOCP, "ethernet", "sriov", false)
+		cfg.Sriov.DisableDrain = disable
+		rendered, err := (&NetworkOperatorPlugin{}).GenerateProfileDeploymentFiles(loadProfileFromDir(t, "sriov-ethernet-rdma-ocp"), cfg)
+		require.NoError(t, err)
+		_, content := fileMatching(t, rendered, "01-sriovoperatorconfig")
+		var doc map[string]interface{}
+		require.NoError(t, yaml.Unmarshal([]byte(content), &doc))
+		got, found, err := unstructured.NestedBool(doc, "spec", "disableDrain")
+		require.NoError(t, err)
+		require.True(t, found)
+		require.Equal(t, disable, got)
+	}
+}

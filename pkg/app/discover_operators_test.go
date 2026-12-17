@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
@@ -273,5 +274,50 @@ func TestUnmanagedDiscoveryDefersOperatorGroupPlanningError(t *testing.T) {
 	require.NoError(t, launcher.discoverOCPOperators(t.Context(), cfg))
 	if cfg.OCPOperatorInstall != nil {
 		require.Empty(t, cfg.OCPOperatorInstall.DiscoveryError)
+	}
+}
+
+func TestDiscoverOCPSingleReplicaDisablesSriovDrain(t *testing.T) {
+	_, name, _, ok := runtime.Caller(0)
+	require.True(t, ok)
+	t.Chdir(filepath.Join(filepath.Dir(name), "..", ".."))
+
+	infra := func(topology string) client.Object {
+		return ocpUnstructured("config.openshift.io/v1", "Infrastructure", "", "cluster",
+			map[string]interface{}{"status": map[string]interface{}{"controlPlaneTopology": topology}})
+	}
+	for _, tc := range []struct {
+		name, seed, topology string
+		want, present, warn  bool
+	}{
+		{"single replica", "", "SingleReplica", true, true, false},
+		{"highly available", "", "HighlyAvailable", false, false, false},
+		{"explicit value wins", "sriov:\n  disableDrain: false\n", "SingleReplica", false, true, false},
+		{"empty topology warns", "", "", false, false, true},
+		{"missing infrastructure warns", "", "missing", false, false, true},
+		{"external topology warns", "", "External", false, false, true},
+		{"unexpected topology warns", "", "Unexpected", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			seed := filepath.Join(dir, "seed.yaml")
+			inventory := filepath.Join(dir, "cluster-config.yaml")
+			require.NoError(t, os.WriteFile(seed, []byte(ocpFreshReferenceConfig+tc.seed), 0600))
+			launcher := newProfileDiscoveryLauncher(options.Options{UserConfig: seed, SaveClusterConfig: inventory}, nil)
+			builder := fake.NewClientBuilder()
+			if tc.topology != "missing" {
+				builder = builder.WithObjects(infra(tc.topology))
+			}
+			launcher.kubeClient = builder.Build()
+			var messages bytes.Buffer
+			launcher.ui = ui.NewJSON(io.Discard, &messages)
+			require.NoError(t, launcher.discoverClusterConfig())
+			assert.Equal(t, tc.warn, strings.Contains(messages.String(), "Could not read OpenShift control-plane topology"))
+
+			saved, err := config.LoadInput(inventory, launcher.logger)
+			require.NoError(t, err)
+			assert.Equal(t, tc.present, saved.Present.Has("sriov.disableDrain"))
+			assert.Equal(t, tc.want, saved.Config.Sriov != nil && saved.Config.Sriov.DisableDrain)
+		})
 	}
 }
