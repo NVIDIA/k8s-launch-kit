@@ -123,7 +123,7 @@ Before applying custom resources, Launch Kit compares the bundle with the cluste
 | --- | --- |
 | Helm chart version | Installed chart differs from the selected release. |
 | Helm values | Installed user values differ from generated `values.yaml`. |
-| Component versions | Live `NicClusterPolicy` component versions differ from the release catalog. |
+| Component versions | Live component versions differ from the release catalog. For [plan-backed NIC templates](../user/spectrum-x.md#ra32-blueprint-and-dms-plan), preflight checks the NIC daemon tag against the generated `NicClusterPolicy`. |
 | Stray resources | Instances of the enumerated networking CR kinds exist in the checked scope but are absent from the generated bundle, regardless of who created them. Recognized Spectrum-X controller children are excluded. |
 
 The two Helm rows are reported as skipped when Network Operator Helm

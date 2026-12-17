@@ -379,7 +379,7 @@ preserves the existing mode/flavor acceptance rules described below.
 | Stage | What it verifies |
 | --- | --- |
 | Helm release | Network Operator chart appVersion and rendered user values. |
-| Component versions | Version-bearing sections of `NicClusterPolicy` and `NicNodePolicy` match the selected release catalog. |
+| Component versions | Component tags match the release catalog. For [plan-backed NIC templates](#applied-dms-plan), the NIC daemon tag comes from the deployment directory’s `NicClusterPolicy`. |
 | Manifest state | Each generated CR is classified as `READY`, `IN-PROGRESS`, `ERROR`, or `MISSING`. |
 | Preflight | Stray CRs and Helm value drift that can make the apply path ambiguous. |
 | Connectivity | Per-pod/rail gateway ICMP reachability first, then ICMP, `rping`, host-memory `ib_write_bw`, and optional GPUDirect DMA-BUF bandwidth checks between generated test DaemonSet pods. |

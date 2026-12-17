@@ -133,7 +133,7 @@ func computeOverallVerdict(
 			}
 		}
 		out.Pass = false
-		out.Reasons = append(out.Reasons, fmt.Sprintf("%d component version(s) in NicClusterPolicy/NicNodePolicy diverge from the selectedRelease catalog", mismatches))
+		out.Reasons = append(out.Reasons, fmt.Sprintf("%d component version(s) in NicClusterPolicy/NicNodePolicy differ from the expected versions", mismatches))
 	}
 	if helmValuesCheck != nil && !helmValuesCheck.Skipped && !helmValuesCheck.AllMatch {
 		out.Pass = false
@@ -352,7 +352,7 @@ func emitComponentVersionReport(cv *networkoperatorplugin.ComponentVersionCheck,
 		return
 	}
 	fmt.Println()
-	fmt.Println("Component versions (NicClusterPolicy / NicNodePolicy vs. catalog)")
+	fmt.Println("Component versions (NicClusterPolicy / NicNodePolicy)")
 	if cv.Skipped {
 		reason := cv.Reason
 		if reason == "" {

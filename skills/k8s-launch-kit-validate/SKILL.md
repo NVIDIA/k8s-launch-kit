@@ -103,7 +103,9 @@ for scope, limitations and subnet manager remediation.
    each successful NIC must report the current plan UID, generation and
    blueprint digest in `configuration.net.nvidia.com/applied-plan-revision`.
    A stale revision is pending. A missing annotation on a successful device
-   indicates that apply cannot be verified. A configuration template
+   indicates that apply cannot be verified. For plan-backed templates,
+   validate the NIC daemon version against the deployment directory's
+   `NicClusterPolicy`. Other tags follow the catalog. A configuration template
    checks `FirmwareUpdateInProgress` only for a matched device with
    `spec.firmware`, so a stale firmware condition does not block a deployment
    with no `NicFirmwareTemplate`. Each manifest is reported

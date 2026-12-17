@@ -1030,6 +1030,7 @@ func buildPreflightInputs(kubeClient client.Client, artifacts *bundle.Bundle, op
 		in.SelectedRelease = opts.NetworkOperator.SelectedRelease
 		in.ExpectedAppVersion = opts.NetworkOperator.Version
 		in.ExpectedComponentVersion = opts.NetworkOperator.ComponentVersion
+		in.NICDaemonOverride = preflight.PlanDaemonOverride(artifacts)
 		in.ExpectedChartVersion = strings.TrimPrefix(opts.NetworkOperator.Version, "v")
 	}
 	if opts.DOCAVersion != "" {

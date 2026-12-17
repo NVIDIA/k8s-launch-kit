@@ -171,8 +171,12 @@ daemon that writes `configuration.net.nvidia.com/applied-plan-revision`.
 The original 27.1.0-beta.2 daemon lacks this annotation. Until the release
 catalog includes a compatible daemon, set the image coordinates under
 `spec.nicConfigurationOperator.configurationDaemon` in the generated
-`NicClusterPolicy` before deployment. See [NIC readiness](validation.md#applied-dms-plan)
-for the checks and expected delay after a plan update.
+`10-nicclusterpolicy.yaml` before deployment. Use the same deployment directory
+for `l8k deploy` and `l8k validate`. When a NIC template references a plan,
+both commands check the daemon against the `version` in that file. Other
+component versions still come from the release catalog. See
+[NIC readiness](validation.md#applied-dms-plan) for the checks and expected
+delay after a plan update.
 
 For a two-plane hardware PLB deployment, start with the discovered inventory
 and the fabric topology file.

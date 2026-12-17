@@ -10,8 +10,11 @@ import (
 
 	"github.com/nvidia/k8s-launch-kit/pkg/bundle"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
+	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/preflight"
+	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/releases"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
 func TestRA32SharedPlan(t *testing.T) {
@@ -125,4 +128,76 @@ func TestRA32RejectsMixedPlanPlatforms(t *testing.T) {
 	cfg.ClusterConfig[1].MachineType = "machine-VR"
 	err := validateSpectrumXPlaneBuckets(cfg, []RenderBucket{{Sources: cfg.ClusterConfig}})
 	require.ErrorContains(t, err, "one platformType")
+}
+
+func TestPlanDaemonVersionChecks(t *testing.T) {
+	rel, ok := releases.LookupRelease("27.1")
+	require.True(t, ok)
+	catalog := rel.NetworkOperator.ComponentVersion
+	const override = "revision-aware"
+	const ncp = `apiVersion: mellanox.com/v1alpha1
+kind: NicClusterPolicy
+metadata: {name: nic-cluster-policy}
+spec:
+  nicConfigurationOperator:
+    configurationDaemon: {version: revision-aware}
+    operator: {version: revision-aware}
+`
+	const nct = `apiVersion: configuration.net.nvidia.com/v1alpha1
+kind: NicConfigurationTemplate
+metadata: {name: east-west, namespace: network-operator}
+spec:
+  planRef: fabric
+`
+	for _, tc := range []struct {
+		name, template, daemon, operator, mismatch, expected string
+	}{
+		{"matching override", nct, override, catalog, "", ""},
+		{"daemon drift", nct, catalog, catalog, "configurationDaemon", override},
+		{"operator stays pinned", nct, override, override, "operator", catalog},
+		{"no plan", "", override, catalog, "configurationDaemon", catalog},
+		{"inline template", strings.Replace(nct, "planRef: fabric", "template: {}", 1), override, catalog, "configurationDaemon", catalog},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := []bundle.File{{Name: "10-nicclusterpolicy.yaml", Content: ncp}}
+			if tc.template != "" {
+				files = append(files, bundle.File{Name: "20-template.yaml", Content: tc.template})
+			}
+			b, err := bundle.FromFiles(files)
+			require.NoError(t, err)
+			live := b.Documents()[0].ObjectCopy()
+			for field, tag := range map[string]string{"operator": tc.operator, "configurationDaemon": tc.daemon} {
+				require.NoError(t, unstructured.SetNestedField(live.Object, tag, "spec", "nicConfigurationOperator", field, "version"))
+			}
+			c := fake.NewClientBuilder().WithObjects(live).Build()
+			in, err := buildPreflightInputs(c, b, DeployOptions{NetworkOperator: &config.NetworkOperatorConfig{
+				SelectedRelease: "27.1", ComponentVersion: catalog, Namespace: "network-operator",
+			}})
+			require.NoError(t, err)
+			deploy := preflight.CheckNCPComponentVersions(t.Context(), in)
+			check, err := CheckComponentVersionsFromBundle(t.Context(), c, in.SelectedRelease, b)
+			require.NoError(t, err)
+			require.False(t, deploy.Skipped, deploy.Reason)
+			require.False(t, check.Skipped, check.Reason)
+			require.Len(t, check.Components, 2)
+			require.Equal(t, tc.mismatch == "", check.AllMatch, "validate: %+v, deploy: %+v", check.Components, deploy.Mismatches)
+			if tc.mismatch == "" {
+				require.Empty(t, deploy.Mismatches)
+				catalogOnly, err := CheckComponentVersions(t.Context(), c, in.OperatorNamespace, in.SelectedRelease)
+				require.NoError(t, err)
+				require.False(t, catalogOnly.AllMatch, "a caller without a bundle must still check the catalog")
+				return
+			}
+			require.Len(t, deploy.Mismatches, 1)
+			section := "nicConfigurationOperator." + tc.mismatch
+			require.Equal(t, "NicClusterPolicy/nic-cluster-policy."+section, deploy.Mismatches[0].Path)
+			require.Equal(t, tc.expected, deploy.Mismatches[0].Expected)
+			for _, row := range check.Components {
+				require.Equal(t, row.Section != section, row.Match)
+				if !row.Match {
+					require.Equal(t, tc.expected, row.Expected)
+				}
+			}
+		})
+	}
 }
