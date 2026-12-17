@@ -5,11 +5,11 @@ package networkoperatorplugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/bundle"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
-	pkgerrors "github.com/nvidia/k8s-launch-kit/pkg/errors"
 	"github.com/nvidia/k8s-launch-kit/pkg/hostplatform"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/preflight"
 	"github.com/nvidia/k8s-launch-kit/pkg/ui"
@@ -52,6 +52,9 @@ func (kubernetesDeploymentPolicy) prepare(artifacts *bundle.Bundle) (deploymentO
 }
 
 func (openShiftDeploymentPolicy) prepare(artifacts *bundle.Bundle) (deploymentObjects, error) {
+	if _, present := artifacts.ValuesContent(); present {
+		return deploymentObjects{}, errors.New("OpenShift deployment contains values.yaml; regenerate with --flavor ocp and remove stale Helm values")
+	}
 	return prepareDeploymentObjects(artifacts, true)
 }
 
@@ -75,10 +78,7 @@ func (kubernetesDeploymentPolicy) checkPrerequisites(context.Context, client.Cli
 	return nil
 }
 
-func (openShiftDeploymentPolicy) checkPrerequisites(ctx context.Context, c client.Client, artifacts *bundle.Bundle, cfg *config.LaunchKitConfig) error {
-	if _, present := artifacts.ValuesContent(); present {
-		return pkgerrors.NewValidationError("OpenShift deployment contains values.yaml; regenerate with --flavor ocp and remove stale Helm values", nil, "Remove stale values.yaml")
-	}
+func (openShiftDeploymentPolicy) checkPrerequisites(ctx context.Context, c client.Client, _ *bundle.Bundle, cfg *config.LaunchKitConfig) error {
 	return operatorReadinessError(CheckOCPOperators(ctx, c, cfg, true), cfg)
 }
 

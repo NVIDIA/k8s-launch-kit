@@ -22,6 +22,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 const (
@@ -85,6 +86,32 @@ func TestValidateBundleSkipsOperatorInstall(t *testing.T) {
 	results, err := ValidateBundle(context.Background(), nil, artifacts, nil, hostplatform.OpenShift)
 	require.NoError(t, err)
 	assert.Empty(t, results, "install artifacts are not part of validated deployed state")
+}
+
+func TestApplyBundleRejectsStaleValuesBeforeInstallingOperators(t *testing.T) {
+	artifacts, err := bundle.FromFiles([]bundle.File{
+		{Name: "00-operator-namespaces.yaml", Content: testOperatorNamespaceDoc},
+		{Name: "00-operatorgroups.yaml", Content: testOperatorGroupDoc},
+		{Name: "00-subscriptions.yaml", Content: testSubscriptionDoc},
+		{Name: "values.yaml", Content: "operator: {}\n"},
+	})
+	require.NoError(t, err)
+	defer swapCheckOperatorsReady(func(context.Context, client.Client, *config.LaunchKitConfig, bool) error { return nil })()
+	writes := 0
+	count := func() error { writes++; return nil }
+	c := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		Create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error { return count() },
+		Patch:  func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error { return count() },
+		Update: func(context.Context, client.WithWatch, client.Object, ...client.UpdateOption) error { return count() },
+		Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error { return count() },
+	}).Build()
+
+	err = ApplyBundle(context.Background(), c, artifacts, DeployOptions{
+		Platform: hostplatform.OpenShift, InstallOperators: true, Config: &config.LaunchKitConfig{Flavor: config.FlavorOCP},
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "OpenShift deployment contains values.yaml")
+	assert.Zero(t, writes, "invalid bundle is rejected before any cluster write")
 }
 
 func swapCheckOperatorsReady(fn func(context.Context, client.Client, *config.LaunchKitConfig, bool) error) func() {
