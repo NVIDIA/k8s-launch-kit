@@ -465,6 +465,16 @@ NIC configuration success requires `ConfigUpdateInProgress` with `reason: Update
 
 Manifest-state checks for `NicConfigurationTemplate` and `NicFirmwareTemplate` use the operator-populated `status.nicDevices` list as the matched device set. An empty list, a list that does not yet reflect the current node, NIC type, PCI-address, serial-number, and part-number selectors, a missing named `NicDevice`, a device spec that does not yet reflect the current template payload, or a relevant device condition with a stale `observedGeneration` remains `IN-PROGRESS`. `NicConfigurationTemplate` considers `FirmwareUpdateInProgress` relevant only when the matched device has `spec.firmware`; a stale firmware condition cannot block a configuration-only deployment. Unrelated discovered devices are used only to verify selector freshness; their configuration and firmware state is ignored.
 
+<a id="applied-dms-plan"></a>
+**Applied DMS plan.** For a NIC template with `spec.planRef`, each successful
+device must also report `configuration.net.nvidia.com/applied-plan-revision`.
+Launch Kit compares the annotation with the referenced plan's UID,
+generation and the SHA-256 digest of the current blueprint. A stale revision
+stays `IN-PROGRESS` until every matched NIC has applied the update. A missing
+annotation on an otherwise successful device reports an error. Verify that
+the daemon supports revision reporting and has reconciled each worker.
+A plan-only edit can wait for the daemon's next 20-minute drift check.
+
 SR-IOV node-policy and NV-IPAM IPPool validation compares the **live** selector
 with the intended workers from the bundle's source-group annotation and effective
 configuration. Live annotation edits cannot redefine that membership. Missing or

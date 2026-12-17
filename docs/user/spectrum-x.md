@@ -166,6 +166,14 @@ containing `data["blueprint.yaml"]` in `dospcx/v1` format. Obtain the blueprint
 from your release provider. The generated ConfigMap and resolved configuration
 contain the full blueprint. Keep the output directory within its distribution scope.
 
+**Daemon prerequisite for deploy and validate.** Use a NIC configuration
+daemon that writes `configuration.net.nvidia.com/applied-plan-revision`.
+The original 27.1.0-beta.2 daemon lacks this annotation. Until the release
+catalog includes a compatible daemon, set the image coordinates under
+`spec.nicConfigurationOperator.configurationDaemon` in the generated
+`NicClusterPolicy` before deployment. See [NIC readiness](validation.md#applied-dms-plan)
+for the checks and expected delay after a plan update.
+
 For a two-plane hardware PLB deployment, start with the discovered inventory
 and the fabric topology file.
 

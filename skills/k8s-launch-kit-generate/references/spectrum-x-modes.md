@@ -162,7 +162,9 @@ error message.
 
 Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
 The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
-rail pool share one DMS plan. See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
+rail pool share one DMS plan. Deployment verification requires a NIC daemon
+with per-device plan revision reporting. The 27.1.0-beta.2 daemon lacks it.
+See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
 
 ## RA2.4 and RA3.1 integration
 

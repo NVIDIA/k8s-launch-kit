@@ -99,7 +99,11 @@ for scope, limitations and subnet manager remediation.
    NIC type, PCI-address, serial-number, and part-number selectors and validate
    only the named devices. Their propagated template
    payload and condition `observedGeneration` must also be current; unrelated
-   discovered NIC configuration state is ignored. A configuration template
+   discovered NIC configuration state is ignored. For a plan-backed template,
+   each successful NIC must report the current plan UID, generation and
+   blueprint digest in `configuration.net.nvidia.com/applied-plan-revision`.
+   A stale revision is pending. A missing annotation on a successful device
+   indicates that apply cannot be verified. A configuration template
    checks `FirmwareUpdateInProgress` only for a matched device with
    `spec.firmware`, so a stale firmware condition does not block a deployment
    with no `NicFirmwareTemplate`. Each manifest is reported
