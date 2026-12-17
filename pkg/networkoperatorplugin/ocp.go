@@ -295,3 +295,18 @@ func CheckOCPOperatorVersion(ctx context.Context, c client.Client, namespace, se
 		Match:           phase == "Succeeded" && strings.HasPrefix(strings.TrimPrefix(version, "v"), selectedRelease+"."),
 	}, nil
 }
+
+// IsSingleReplicaControlPlane reports whether OpenShift runs one control-plane
+// node, where SR-IOV drains cannot complete.
+func IsSingleReplicaControlPlane(ctx context.Context, c client.Client) (bool, error) {
+	infra := &unstructured.Unstructured{}
+	infra.SetGroupVersionKind(schema.GroupVersionKind{Group: "config.openshift.io", Version: "v1", Kind: "Infrastructure"})
+	if err := c.Get(ctx, types.NamespacedName{Name: "cluster"}, infra); err != nil {
+		return false, fmt.Errorf("get Infrastructure cluster: %w", err)
+	}
+	topology, _, err := unstructured.NestedString(infra.Object, "status", "controlPlaneTopology")
+	if err != nil || topology == "" {
+		return false, fmt.Errorf("Infrastructure cluster has no status.controlPlaneTopology")
+	}
+	return topology == "SingleReplica", nil
+}
