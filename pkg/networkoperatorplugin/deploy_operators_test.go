@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -104,6 +105,7 @@ func TestApplyBundleRejectsStaleValuesBeforeInstallingOperators(t *testing.T) {
 		Patch:  func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error { return count() },
 		Update: func(context.Context, client.WithWatch, client.Object, ...client.UpdateOption) error { return count() },
 		Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error { return count() },
+		Apply:  func(context.Context, client.WithWatch, runtime.ApplyConfiguration, ...client.ApplyOption) error { return count() },
 	}).Build()
 
 	err = ApplyBundle(context.Background(), c, artifacts, DeployOptions{
