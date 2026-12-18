@@ -353,6 +353,10 @@ line points to a GA Network Operator release, beta and release-candidate builds
 of a later patch do not replace its public artifact set. The line advances
 again when that patch is published as GA.
 
+Catalog updates are proposed through an automated pull request. The synchronization
+workflow runs the standard CI build and six test lanes against the proposed commit
+and waits for the checks to pass before merging and continuing release publication.
+
 ## Network Operator
 
 | Field | Meaning |

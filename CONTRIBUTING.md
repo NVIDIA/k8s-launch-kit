@@ -46,6 +46,13 @@ instead of treating a retryable condition's eventual timeout as successful rejec
 succeed. Release jobs use the Go version from `go.mod` and GoReleaser waits for
 every test job to pass. All test jobs run to completion if a peer fails.
 
+Nightly Network Operator catalog synchronization creates or updates its PR, then
+dispatches the same CI workflow for that commit and waits for all checks before
+merging. The sync job allows 75 minutes to include CI's 60-minute budget and
+synchronization setup.
+Catalog-dependent tests must derive expected component versions from the catalog
+so valid upstream patch updates do not break synchronization.
+
 ### Recreate the latest release
 
 Maintainers can run **Actions → Recreate latest release → Run workflow**,

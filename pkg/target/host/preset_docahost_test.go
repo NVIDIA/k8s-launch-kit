@@ -10,12 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/app"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
 	apperrors "github.com/nvidia/k8s-launch-kit/pkg/errors"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin"
+	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/releases"
 	"github.com/nvidia/k8s-launch-kit/pkg/options"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +30,10 @@ func TestValidatePresetBundleRetainsDiscoveredHostMismatch(t *testing.T) {
 	_, thisFile, _, ok := runtime.Caller(0)
 	require.True(t, ok)
 	t.Chdir(filepath.Clean(filepath.Join(filepath.Dir(thisFile), "..", "..", "..")))
+	entry, found := releases.LookupRelease("26.10")
+	require.True(t, found)
+	expectedDOCA, _, found := strings.Cut(strings.TrimPrefix(entry.DOCADriver.Version, "doca"), "-")
+	require.True(t, found, "catalog driver must identify a DOCA release")
 	for _, explicitEnable := range []bool{false, true} {
 		t.Run(fmt.Sprintf("explicit-container-enable=%t", explicitEnable), func(t *testing.T) {
 			input := filepath.Join(t.TempDir(), "discovered.yaml")
@@ -67,7 +73,7 @@ discoveredDocaHost:
 			assert.True(t, called, "saved discovery mismatch must not suppress independent cluster checks")
 			html, readErr := os.ReadFile(report)
 			require.NoError(t, readErr)
-			assert.Contains(t, string(html), "does not match Network Operator 26.10 release SBOM DOCA 3.6.0")
+			assert.Contains(t, string(html), fmt.Sprintf("does not match Network Operator 26.10 release SBOM DOCA %s (%s)", expectedDOCA, entry.DOCADriver.Version))
 			called = false
 			resolved.DiscoveredDOCAHostScope.WorkerNodes = nil
 			_, err = config.WriteEffectiveConfig(output, resolved)

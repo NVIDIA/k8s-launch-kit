@@ -284,3 +284,6 @@ Use the [OpenShift deployment guide](docs/user/openshift.md) for externally inst
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [engineering documentation](engineering/README.md) for development guidance.
+
+Nightly Network Operator catalog updates use the standard CI build and test lanes
+before automatic merge; see [CI guidance](CONTRIBUTING.md#continuous-integration).
