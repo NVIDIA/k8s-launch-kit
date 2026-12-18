@@ -167,7 +167,7 @@ The exact files depend on the profile and Helm-management setting:
 | `10` | Cluster-wide `NicClusterPolicy`. |
 | `11` | Per-group `NicNodePolicy` resources where the release/profile uses them. |
 | `20` | NV-IPAM `IPPool` resources. |
-| `25` through `40` | NIC naming/configuration templates and SR-IOV pool or node policies. |
+| `25` through `40` | NIC naming/configuration templates and SR-IOV pool or node policies. RA3.2 emits its blueprint at `28` and the shared `DMSPlanParams` at `29`. |
 | `50` through `80` | Secondary networks, Spectrum-X `CIDRPool`, and rail-pool resources. |
 | `85` | Optional Spectrum-X DRA `ResourceClaimTemplate` resources. |
 | `40`, `60`, or `90` example | Temporary workload consumed by validation, depending on profile. |

@@ -230,7 +230,7 @@ the single CLI gateway: a non-empty value sets `enable: true` AND populates
 | Field            | Type   | Default  | CLI Override                                         | Description                            |
 |------------------|--------|----------|------------------------------------------------------|----------------------------------------|
 | `enable`         | bool   | `false`  | derived from `--spectrum-x` (true when value is set) | Enable Spectrum-X profile              |
-| `spcxVersion`    | string | unset  | value of `--spectrum-x`                              | Spectrum-X RA version: RA2.1/26.1, RA2.2/26.4, RA2.3/26.7, or RA2.4 or RA3.1/26.10 and newer catalogued releases. RA2.3 requires legacy profile data; RA2.4 and RA3.1 require a full doSPCX ConfigMap. Omit this field while disabled. |
+| `spcxVersion`    | string | unset  | value of `--spectrum-x`                              | Spectrum-X RA version: RA2.1/26.1, RA2.2/26.4, RA2.3/26.7, RA2.4 or RA3.1/26.10+, RA3.2/27.1+. RA2.3 requires legacy profile data; RA2.4 and RA3.1 require a full doSPCX ConfigMap. Omit this field while disabled. |
 | `multiplaneMode` | string | platform/NIC-derived | `--multiplane-mode`                         | H100/H200/B200/GB200 use `none`; B300/GB300 use GA `swplb`; VR/CX9 uses `hwplb` on RA2.4/RA3.1 |
 | `numberOfPlanes` | int    | platform/NIC-derived | `--number-of-planes`                         | Single-plane platforms use 1; B300/GB300 use 2; VR/CX9 HWPLB uses 8 on RA2.4/RA3.1; pass 4 explicitly for quad-plane B300 |
 
@@ -307,6 +307,12 @@ clusterConfig:
     nodeSelector:
       feature.node.kubernetes.io/pci-15b3.present: "true"
 ```
+
+## RA3.2 on Network Operator 27.1
+
+Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
+The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
+rail pool share one DMS plan. See [profile selection and string parameters](../../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
 
 ## RA2.4 and RA3.1 integration
 

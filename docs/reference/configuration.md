@@ -12,7 +12,7 @@ values from the built-in defaults. Generation records the effective result in
 bundle metadata when no explicit `--user-config` is supplied.
 
 The default release is `26.10`. The `27.1` catalog entry selects
-Network Operator `v27.1.0-beta.1` when requested. A compatible Spectrum-X release
+Network Operator `v27.1.0-beta.2` when requested. A compatible Spectrum-X release
 selected during fresh discovery takes precedence over that default; the saved
 file contains the selected release and its matching catalog versions. An
 explicit release in `--user-config` remains pinned unless a CLI release
@@ -344,7 +344,7 @@ Supported release lines are currently:
 - `26.4`
 - `26.7`
 - `26.10`
-- `27.1` (`v27.1.0-beta.1`)
+- `27.1` (`v27.1.0-beta.2`)
 
 The release line fills Network Operator versions, component image tags, DOCA driver version, full-runtime validation image, repositories, Helm repository URL, and version-gated template behavior. Spectrum-X releases also carry a manually maintained xPlane repository and version used in `spectrumXOperator.xPlane` instead of reusing the generic component tag.
 
@@ -759,14 +759,17 @@ profile:
 | `routing` | `destination-based` or `source-based`; source-based adds the `sbr` CNI plugin outside Spectrum-X. |
 | `ignoreARP` | Adds `arp_ignore=1`, `arp_announce=2`, and `rp_filter=0` through the `tuning` CNI plugin outside Spectrum-X. Both Kubernetes and OpenShift render `all` and `IFNAME` scopes. OpenShift deploy adds the corresponding Multus sysctl allowlist entries while preserving existing entries. |
 | `spectrumX.enable` | Select a Spectrum-X profile. |
-| `spectrumX.spcxVersion` | `RA2.1`, `RA2.2`, `RA2.3`, `RA2.4`, or `RA3.1`; RA2.3 requires 26.7, RA2.4 and RA3.1 require 26.10 or a newer catalogued release. |
-| `spectrumX.multiplaneMode` | `none`, `swplb`, or `hwplb`. When absent, H100/H200/B200/GB200 default to `none`; B300/GB300 default to the GA `swplb` path. B300/GB300 require explicit `hwplb`; VR with ConnectX-9 defaults to `hwplb` on RA2.4/RA3.1. |
-| `spectrumX.numberOfPlanes` | `1`, `2`, `4`, or `8`. Single-plane platforms default to 1; B300/GB300 default to 2; VR/CX9 HWPLB defaults to 8 on RA2.4/RA3.1. Pass 4 explicitly for quad-plane B300. |
+| `spectrumX.spcxVersion` | `RA2.1`, `RA2.2`, `RA2.3`, `RA2.4`, `RA3.1` or `RA3.2`. RA2.3 requires 26.7. RA2.4 and RA3.1 default to 26.10. RA3.2 defaults to 27.1 and requires at least that release. |
+| `spectrumX.multiplaneMode` | `none`, `swplb`, or `hwplb`. When absent, H100/H200/B200/GB200 default to `none`; B300/GB300 default to the GA `swplb` path. B300/GB300 require explicit `hwplb`; VR with ConnectX-9 defaults to `hwplb` on RA2.4, RA3.1 and RA3.2. |
+| `spectrumX.numberOfPlanes` | `1`, `2`, `4`, or `8`. Single-plane platforms default to 1; B300/GB300 default to 2; VR/CX9 HWPLB defaults to 8 on RA2.4, RA3.1 and RA3.2. Pass 4 explicitly for quad-plane B300. |
 | `spectrumX.topologyType` | `2-tier` or `3-tier`. |
 | `spectrumX.ipVersion` | `ipv4` for per-node `/31` allocation or `ipv6` for per-node `/64` allocation. |
 | `spectrumX.hostFirstOctet` | Config-only first octet for generated IPv4 topology addressing. |
 | `spectrumX.topologyFile` | Path to spcx-gen/reference-generator or contract-compliant NVIDIA AIR topology JSON. The format is detected from its structure; relative paths resolve from the config file. |
-| `spectrumX.configMapName` / `profile` | RA2.3 legacy ConfigMap name/data, or RA2.4/RA3.1 full doSPCX ConfigMap (including binaryData). Rendering always uses the operator namespace. |
+| `spectrumX.configMapName` / `profile` | RA2.3 legacy ConfigMap name/data, RA2.4/RA3.1 doSPCX archive ConfigMap or RA3.2 blueprint ConfigMap. Rendering always uses the operator namespace. |
+| `spectrumX.dmsPlanName` | RA3.2 plan name. Defaults to the blueprint ConfigMap name. |
+| `spectrumX.dmsProfile` | Optional [blueprint profile override](../user/spectrum-x.md#ra32-blueprint-and-dms-plan) for RA3.2. Required on VR. |
+| `spectrumX.dmsParameters` | Additional RA3.2 planner parameters as a string map. For example, `SP_XGS: "true"`. |
 | `spectrumX.useDRA` | Render DRA `ResourceClaimTemplate` workload allocation; see [prerequisites](../user/spectrum-x.md#dra-workload-allocation). |
 
 The example above is a standard profile. When Spectrum-X is disabled, omit
@@ -775,12 +778,12 @@ For an enabled RA2.3 profile, start with the
 [full ConfigMap generation example](../user/spectrum-x.md#ra23-profile-configmap),
 which supplies the required profile payload as well as the RA/release pair.
 
-RA2.4 and RA3.1 additionally accept `spectrumX.ovsConfig` (a default-empty string map)
+RA2.4, RA3.1 and RA3.2 additionally accept `spectrumX.ovsConfig` (a default-empty string map)
 and per-group `clusterConfig[].spectrumX.swPlaneByRail` (a default-empty
 integer map for existing HWPLB rails). Discovery and resolution write derived
 `clusterConfig[].spectrumX.platformType` using the longest case-insensitive
 doSPCX platform substring in `gpuType`; unresolved discovery warns, while
-RA2.4/RA3.1 generation fails. See the [RA2.4 contract](../user/spectrum-x.md#ra24-dospcx-profile)
+RA2.4/RA3.1/RA3.2 generation fails. See the [RA2.4 contract](../user/spectrum-x.md#ra24-dospcx-profile)
 for release prerequisites, merging, defaults and supported layouts.
 
 Discovery saves the effective RA naming in
@@ -803,7 +806,7 @@ to zero. Nonzero values apply only to VR IPv6; `hostFirstOctet` remains IPv4-onl
 
 A `machineType` containing `VR` (case-insensitive) selects platform `vr` before
 GPU-product matching, including when `gpuType` is empty. With ConnectX-9 and
-RA2.4/RA3.1, omitted mode/planes default to `hwplb`/8. Explicit `swplb` with no
+RA2.4, RA3.1 or RA3.2, omitted mode/planes default to `hwplb`/8. Explicit `swplb` with no
 plane count retains the CX9 four-plane fallback. See [VR discovery](../user/discovery.md#vr-networkbay-rails)
 for the NetworkBay-derived rail mapping and discovery prerequisites.
 

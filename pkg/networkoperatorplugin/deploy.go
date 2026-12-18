@@ -173,10 +173,9 @@ func (p *NetworkOperatorPlugin) deployOptions() (DeployOptions, error) {
 //     or error before moving on (preserves historical sequential
 //     behavior since NNP-per-group manifests carry orthogonal node
 //     selectors but downstream device plugins depend on each landing).
-//  3. Remaining manifests — apply ALL in one pass without waiting.
-//     Networks, IP pools, OVS configs, example DaemonSets and the
-//     SR-IOV / Spectrum-X CRs all reconcile concurrently in the cluster,
-//     so launching them back-to-back lets the wall-clock budget overlap.
+//  3. Remaining manifests — apply blueprint ConfigMaps and wait for each
+//     DMS plan to resolve before submitting its consumers. All other
+//     resources reconcile concurrently.
 //  4. Verify — poll the registry for every manifest applied in phase 3
 //     until each reaches a terminal state (success/error) or the deploy
 //     context is cancelled. Skipped in dry-run mode.
@@ -324,7 +323,7 @@ func applyBundleWithInstaller(ctx context.Context, kubeClient client.Client, art
 			"Install a compatible Network Operator/NIC Configuration Operator build and matching CRDs, then retry. Dry-run requires those APIs to be installed already; --overwrite-existing cannot bypass this check.")
 	}
 
-	// Phase 3 — apply remaining manifests, no per-manifest wait.
+	// Phase 3 — apply remaining manifests, waiting only for DMS bindings.
 	// Per manifest we capture (a) the pre-apply generation so the
 	// verify phase knows whether the spec actually changed, and
 	// (b) the resourceVersion the server returned from our Patch
@@ -335,7 +334,7 @@ func applyBundleWithInstaller(ctx context.Context, kubeClient client.Client, art
 	var deferred []string
 	if len(otherDocs) > 0 {
 		uiOutput.Section(fmt.Sprintf("Phase %d/%d — Applying %d additional manifest(s)", phases.next(), phases.total, len(otherDocs)))
-		for i, obj := range otherDocs {
+		for i, obj := range orderDMSInputs(otherDocs) {
 			label := manifestLabel(obj, i+1, len(otherDocs))
 
 			// Pre-apply Get: capture the existing object's
@@ -383,6 +382,13 @@ func applyBundleWithInstaller(ctx context.Context, kubeClient client.Client, art
 			am := appliedManifest{desired: obj}
 			if applied.GetGeneration() > preApplyGen && crstate.NeedsObservationGate(obj.GroupVersionKind()) {
 				am.awaitObservationAfterRV = applied.GetResourceVersion()
+			}
+			// NCO reports a missing host binding as SpecValidationFailed.
+			// Wait for Spectrum-X to publish bindings before applying templates.
+			if !dryRun && isDMSPlan(obj) {
+				if err := pollUntilTerminal(ctx, kubeClient, registry, obj, label, am.awaitObservationAfterRV, opts.Config, opts.Platform); err != nil {
+					return err
+				}
 			}
 			appliedOthers = append(appliedOthers, am)
 		}
@@ -1030,6 +1036,7 @@ func buildPreflightInputs(kubeClient client.Client, artifacts *bundle.Bundle, op
 		in.SelectedRelease = opts.NetworkOperator.SelectedRelease
 		in.ExpectedAppVersion = opts.NetworkOperator.Version
 		in.ExpectedComponentVersion = opts.NetworkOperator.ComponentVersion
+		in.NICDaemonOverride = preflight.PlanDaemonOverride(artifacts)
 		in.ExpectedChartVersion = strings.TrimPrefix(opts.NetworkOperator.Version, "v")
 	}
 	if opts.DOCAVersion != "" {

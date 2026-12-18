@@ -1,0 +1,17 @@
+apiVersion: configuration.net.nvidia.com/v1alpha1
+kind: NicConfigurationTemplate
+metadata:
+  name: spectrum-x-configuration{{suffix .ClusterConfig.Identifier}}
+  namespace: "{{.NetworkOperator.Namespace}}"
+spec:
+  {{- if .ClusterConfig.NodeSelector }}
+  nodeSelector:
+    {{- range $key, $value := .ClusterConfig.NodeSelector }}
+    {{ $key }}: "{{ $value }}"
+    {{- end }}
+  {{- end }}
+  nicSelector:
+    nicType: "{{spectrumXNicType .ClusterConfig}}"
+    pciAddresses: [{{- $first := true }}{{- range $addr := spectrumXPCIAddresses .ClusterConfig }}{{- if not $first }}, {{ end }}{{- $first = false }}"{{$addr}}"{{- end }}]
+  planRef: {{ printf "%q" .Profile.SpectrumX.PlanName }}
+  resetToDefault: false

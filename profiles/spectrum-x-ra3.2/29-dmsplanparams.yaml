@@ -1,0 +1,22 @@
+apiVersion: dms.nvidia.com/v1alpha1
+kind: DMSPlanParams
+metadata:
+  name: {{ printf "%q" .Profile.SpectrumX.PlanName }}
+  namespace: "{{.NetworkOperator.Namespace}}"
+spec:
+  blueprintRef: {{ printf "%q" .Profile.SpectrumX.ConfigMapName }}
+  nodeSelector:
+    {{- range $key, $value := .ClusterConfig.NodeSelector }}
+    {{ $key }}: {{ printf "%q" $value }}
+    {{- else }}
+    {}
+    {{- end }}
+  platformType: {{ printf "%q" .ClusterConfig.SpectrumX.PlatformType }}
+  profile: {{ printf "%q" (dmsProfile .Profile.SpectrumX .ClusterConfig.SpectrumX.PlatformType) }}
+  parameters:
+    planes: "{{.Profile.SpectrumX.NumberOfPlanes}}"
+    num_vfs: "1"
+    overlay: {{ if eq .SpectrumX.Overlay "none" }}"l3"{{ else }}{{ printf "%q" .SpectrumX.Overlay }}{{ end }}
+    {{- range $key, $value := .Profile.SpectrumX.DMSParameters }}
+    {{ printf "%q" $key }}: {{ printf "%q" $value }}
+    {{- end }}

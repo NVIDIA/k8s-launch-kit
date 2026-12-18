@@ -79,6 +79,7 @@ func TestVRCrossRailRouteIsOwnNICSoftwarePlane(t *testing.T) {
 	}{
 		{"RA3.1 site 0", "RA3.1", 0, [2]string{"240.0.0.0/9", "240.128.0.0/9"}},
 		{"RA3.1 default first octet", "RA3.1", 240, [2]string{"240.0.0.0/9", "240.128.0.0/9"}},
+		{"RA3.2 site 1", "RA3.2", 241, [2]string{"241.0.0.0/9", "241.128.0.0/9"}},
 		{"RA3.1 site 1", "RA3.1", 241, [2]string{"241.0.0.0/9", "241.128.0.0/9"}},
 		{"RA3.1 site 15", "RA3.1", 255, [2]string{"255.0.0.0/9", "255.128.0.0/9"}},
 		{"RA2.4 keeps site-wide /8", "RA2.4", 241, [2]string{"241.0.0.0/8", "241.0.0.0/8"}},

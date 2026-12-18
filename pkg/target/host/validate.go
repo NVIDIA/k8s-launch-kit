@@ -428,14 +428,14 @@ func (runner validateRunner) Run(operationContext context.Context, request Valid
 			"skipped", versionCheck.Skipped, "duration", time.Since(checkStarted).Round(time.Millisecond).String())
 
 		// Cross-check the NicClusterPolicy + NicNodePolicy
-		// component versions against the catalog. Soft errors only
-		// — a failed lookup turns into ComponentCheck.Skipped, not
+		// component versions against the catalog and any plan daemon
+		// override. A failed lookup turns into ComponentCheck.Skipped, not
 		// a hard exit, because the underlying Helm release check
 		// already covers the dominant "wrong operator version"
 		// case. The per-component breakdown is most useful when
 		// catching out-of-band kubectl edits or partial upgrades.
 		checkStarted = time.Now()
-		ccCheck, ccErr := networkoperatorplugin.CheckComponentVersions(ctx, k8sClient, operatorNamespace, selectedRelease)
+		ccCheck, ccErr := networkoperatorplugin.CheckComponentVersionsFromBundle(ctx, k8sClient, selectedRelease, reportBundle)
 		log.Log.V(1).Info("validation check completed", "check", "component versions",
 			"success", ccErr == nil, "duration", time.Since(checkStarted).Round(time.Millisecond).String())
 		if ccErr != nil {
@@ -509,7 +509,7 @@ func (runner validateRunner) Run(operationContext context.Context, request Valid
 		emitPresetMatchReport(presetResults, request.OutputFormat)
 		warnings = append(warnings, collectVerdictWarnings(verdict)...)
 		if componentCheck != nil && !componentCheck.Skipped && !componentCheck.AllMatch {
-			warnings = append(warnings, "Component versions in NicClusterPolicy / NicNodePolicy diverge from the selectedRelease catalog — see the report's components section.")
+			warnings = append(warnings, "Component versions in NicClusterPolicy / NicNodePolicy differ from the expected versions — see the report's components section.")
 		}
 
 		// `--connectivity` runs the data-plane matrix when no manifest

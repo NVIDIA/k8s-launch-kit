@@ -379,7 +379,7 @@ preserves the existing mode/flavor acceptance rules described below.
 | Stage | What it verifies |
 | --- | --- |
 | Helm release | Network Operator chart appVersion and rendered user values. |
-| Component versions | Version-bearing sections of `NicClusterPolicy` and `NicNodePolicy` match the selected release catalog. |
+| Component versions | Component tags match the release catalog. For [plan-backed NIC templates](#applied-dms-plan), the NIC daemon tag comes from the deployment directory’s `NicClusterPolicy`. |
 | Manifest state | Each generated CR is classified as `READY`, `IN-PROGRESS`, `ERROR`, or `MISSING`. |
 | Preflight | Stray CRs and Helm value drift that can make the apply path ambiguous. |
 | Connectivity | Per-pod/rail gateway ICMP reachability first, then ICMP, `rping`, host-memory `ib_write_bw`, and optional GPUDirect DMA-BUF bandwidth checks between generated test DaemonSet pods. |
@@ -464,6 +464,16 @@ or the destination interface for destination-based routing.
 NIC configuration success requires `ConfigUpdateInProgress` with `reason: UpdateSuccessful` and `status: "False"` on every matched device; a contradictory True/Unknown status remains `IN-PROGRESS`. This applies to both deployment waiting and standalone validation, including standard-profile templates, which are enabled by default.
 
 Manifest-state checks for `NicConfigurationTemplate` and `NicFirmwareTemplate` use the operator-populated `status.nicDevices` list as the matched device set. An empty list, a list that does not yet reflect the current node, NIC type, PCI-address, serial-number, and part-number selectors, a missing named `NicDevice`, a device spec that does not yet reflect the current template payload, or a relevant device condition with a stale `observedGeneration` remains `IN-PROGRESS`. `NicConfigurationTemplate` considers `FirmwareUpdateInProgress` relevant only when the matched device has `spec.firmware`; a stale firmware condition cannot block a configuration-only deployment. Unrelated discovered devices are used only to verify selector freshness; their configuration and firmware state is ignored.
+
+<a id="applied-dms-plan"></a>
+**Applied DMS plan.** For a NIC template with `spec.planRef`, each successful
+device must also report `configuration.net.nvidia.com/applied-plan-revision`.
+Launch Kit compares the annotation with the referenced plan's UID,
+generation and the SHA-256 digest of the current blueprint. A stale revision
+stays `IN-PROGRESS` until every matched NIC has applied the update. A missing
+annotation on an otherwise successful device reports an error. Verify that
+the daemon supports revision reporting and has reconciled each worker.
+A plan-only edit can wait for the daemon's next 20-minute drift check.
 
 SR-IOV node-policy and NV-IPAM IPPool validation compares the **live** selector
 with the intended workers from the bundle's source-group annotation and effective

@@ -37,6 +37,7 @@ const (
 	nicopKindConfigurationTemplate = "NicConfigurationTemplate"
 	nicopKindFirmwareTemplate      = "NicFirmwareTemplate"
 	nicopKindDevice                = "NicDevice"
+	appliedPlanRevisionAnnotation  = "configuration.net.nvidia.com/applied-plan-revision"
 )
 
 // templateKind identifies which NicDevice spec field a template populates.
@@ -75,6 +76,25 @@ func nicTemplateValidator(kind templateKind) Validator {
 			return Result{State: StateError, Reason: fmt.Sprintf("get error: %v", err), Source: src}, err
 		}
 
+		var revision string
+		if kind == templateKindConfiguration {
+			ref, matches := matchingPlanRef(obj, live, "planRef")
+			if !matches {
+				return Result{State: StateInProgress, Reason: "waiting for desired planRef", Source: src}, nil
+			}
+			if ref != "" {
+				key := client.ObjectKey{Namespace: live.GetNamespace(), Name: ref}
+				current, result, err := currentPlanRevision(ctx, c, key, nil)
+				if result.State == StateNotDeployed {
+					// The template exists. Reapplying it cannot create the missing plan.
+					return Result{State: StateInProgress, Reason: "waiting for DMSPlanParams/" + ref, Source: src}, nil
+				}
+				if err != nil || result.State != StateSuccess {
+					return result, err
+				}
+				revision = current
+			}
+		}
 		var matchedDeviceNames []string
 		if templateUsesMatchedDeviceStatus(kind) {
 			var err error
@@ -195,6 +215,14 @@ func nicTemplateValidator(kind templateKind) Validator {
 			d := &contributing[i]
 			label := deviceLabel(d)
 			state, reason, retryable := classifyDevice(d, kind)
+			if state == StateSuccess && revision != "" {
+				switch applied := d.GetAnnotations()[appliedPlanRevisionAnnotation]; {
+				case applied == "":
+					state, reason = StateError, "missing "+appliedPlanRevisionAnnotation+" on successful device. Use a NIC configuration daemon that reports plan revisions"
+				case applied != revision:
+					state, reason = StateInProgress, "waiting for NIC to apply the current DMS plan revision"
+				}
+			}
 			details[label] = reason
 			switch state {
 			case StateError:
@@ -281,6 +309,15 @@ func deviceSpecReflectsTemplate(device, template *unstructured.Unstructured, kin
 	case templateKindConfiguration:
 		deviceConfig, found, err := unstructured.NestedMap(device.Object, "spec", "configuration")
 		if err != nil || !found {
+			return false, waiting
+		}
+
+		expectedPlan, _, err := unstructured.NestedString(template.Object, "spec", "planRef")
+		if err != nil {
+			return false, waiting
+		}
+		actualPlan, _, err := unstructured.NestedString(deviceConfig, "planRef")
+		if err != nil || actualPlan != expectedPlan {
 			return false, waiting
 		}
 

@@ -15,8 +15,8 @@ import (
 
 // CheckNCPComponentVersions cross-references the version-bearing fields in
 // the live NicClusterPolicy + NicNodePolicy CRs against the expected
-// component / DOCA versions supplied by the caller (looked up from the
-// embedded release catalog). One Mismatch per divergent field.
+// component / DOCA versions and any plan daemon override supplied by
+// the caller. One Mismatch per divergent field.
 //
 // Soft-skipped when:
 //   - Inputs.ExpectedComponentVersion is empty (no release pinned),
@@ -70,7 +70,8 @@ func CheckNCPComponentVersions(ctx context.Context, in Inputs) Result {
 		ncp := &ncpList.Items[i]
 		source := fmt.Sprintf("NicClusterPolicy/%s", ncp.GetName())
 		for _, p := range ncpPaths {
-			if m := compareVersionAtPath(ncp, source, p, in.ExpectedComponentVersion, in.ExpectedDOCAVersion); m != nil {
+			expected := in.NICDaemonOverride.ComponentVersion(ncp.GetName(), p.Section, in.ExpectedComponentVersion)
+			if m := compareVersionAtPath(ncp, source, p, expected, in.ExpectedDOCAVersion); m != nil {
 				r.Mismatches = append(r.Mismatches, *m)
 			}
 		}
@@ -104,9 +105,13 @@ func CheckNCPComponentVersions(ctx context.Context, in Inputs) Result {
 	}
 
 	if len(r.Mismatches) == 0 {
-		r.Reason = "component versions match (expected component=" + in.ExpectedComponentVersion + ", doca=" + in.ExpectedDOCAVersion + ")"
+		expected := "component=" + in.ExpectedComponentVersion + ", doca=" + in.ExpectedDOCAVersion
+		if tag := in.NICDaemonOverride.version; tag != "" && tag != in.ExpectedComponentVersion {
+			expected += ", configurationDaemon=" + tag
+		}
+		r.Reason = "component versions match (expected " + expected + ")"
 	} else {
-		r.Reason = fmt.Sprintf("%d component version(s) diverge from selectedRelease catalog", len(r.Mismatches))
+		r.Reason = fmt.Sprintf("%d component version(s) differ from the expected versions", len(r.Mismatches))
 	}
 	return r
 }
@@ -147,4 +152,3 @@ func compareVersionAtPath(obj *unstructured.Unstructured, source string, p compo
 		Detail:   detail,
 	}
 }
-

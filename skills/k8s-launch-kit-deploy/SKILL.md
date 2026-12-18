@@ -263,7 +263,9 @@ l8k applies resources in dependency order:
 1. Install/check Helm and perform preflight as applicable.
 2. Apply **NicClusterPolicy**, then wait for readiness.
 3. Apply each generated **NicNodePolicy**, waiting for each.
-4. Apply the remaining operational resources, then verify reconciliation.
+4. For RA3.2, apply the blueprint and wait for current DMSPlanParams host
+   bindings before applying NIC templates or rail pools. Dry-run skips the wait.
+5. Apply the remaining operational resources, then verify reconciliation.
 
 Example validation files are excluded. Custom `90-workload-*.yaml` files are
 operational resources and are applied. Host-device keeps its driver and device

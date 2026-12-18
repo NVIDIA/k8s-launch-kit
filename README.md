@@ -16,6 +16,10 @@ DPF BMC discovery verifies TLS by default. A site can explicitly set
 verified. See the [DPF discovery guide](docs/user/dpf-discovery.md) for scope
 and security implications.
 
+[Spectrum-X RA3.2](docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan) uses
+Network Operator 27.1 and a blueprint ConfigMap. One DMS plan supplies both
+NIC configuration and the rail pool.
+
 Spectrum-X RA2.4 and RA3.1 support Network Operator 26.10 and newer catalogued releases;
 RA2.3 is limited to 26.7. Both use a doSPCX bundle and derive per-group platform
 from GPU-product substrings or VR machine types, and accept optional HWPLB
@@ -220,7 +224,7 @@ Host Target Spectrum-X Flags:
       --ip-version string                  Spectrum-X address family: ipv4 or ipv6
       --multiplane-mode string             Spectrum-X multiplane mode: none, swplb, or hwplb
       --number-of-planes int               Spectrum-X plane count: 1, 2, 4, or 8
-      --spectrum-x-config string           Path to RA2.3 legacy profile (ConfigMap or raw data.profile) or RA2.4/RA3.1 full doSPCX ConfigMap
+      --spectrum-x-config string           Path to RA2.3 legacy profile (ConfigMap or raw data.profile) or full ConfigMap (RA2.4/RA3.1 doSPCX archive, RA3.2 blueprint)
       --spectrum-x-configmap-name string   ConfigMap name used when --spectrum-x-config contains raw data.profile YAML
       --topology-file string               Path to a Spectrum-X reference-generator or NVIDIA AIR topology JSON file
       --topology-scheme string             Spectrum-X topology scheme: 2-tier or 3-tier

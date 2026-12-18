@@ -19,6 +19,7 @@ var spcxReleasePolicies = map[string]SPCXReleasePolicy{
 	"RA2.3": {"26.7", "26.7", "26.7"},
 	"RA2.4": {DefaultRelease: "26.10", MinRelease: "26.10"},
 	"RA3.1": {DefaultRelease: "26.10", MinRelease: "26.10"},
+	"RA3.2": {DefaultRelease: "27.1", MinRelease: "27.1"},
 }
 
 // DefaultSPCXReleaseFor keeps the default independent of future catalog additions.

@@ -54,6 +54,9 @@ func spectrumXRailPoolConfigValidator(ctx context.Context, c client.Client, obj 
 		return Result{State: StateError, Reason: fmt.Sprintf("get error: %v", err), Source: src}, err
 	}
 
+	if _, matches := matchingPlanRef(obj, live, "dmsPlanParamsRef"); !matches {
+		return Result{State: StateInProgress, Reason: "waiting for desired dmsPlanParamsRef", Source: src}, nil
+	}
 	status, _, _ := unstructured.NestedString(live.Object, "status", "syncStatus")
 	reason, _, _ := unstructured.NestedString(live.Object, "status", "reason")
 

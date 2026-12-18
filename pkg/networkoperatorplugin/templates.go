@@ -155,7 +155,25 @@ var templateFuncs = template.FuncMap{
 	"spectrumXPCIAddresses":          spectrumXPCIAddresses,
 	"spectrumXProfileConfigRequired": config.SpectrumXProfileConfigRequired,
 	"dospcxConfigMap":                config.RenderDospcxConfigMap,
-	"spectrumXSwPlane":               spectrumXSwPlane,
+	"dmsProfile": func(spcx *config.ProfileSpectrumX, platform string) (string, error) {
+		if spcx.DMSProfile != "" {
+			return spcx.DMSProfile, nil
+		}
+		// Blueprint profile names are independent of the Launch Kit RA version.
+		switch {
+		case platform == "vr":
+			return "", fmt.Errorf("VR requires an explicit host-k8s profile in profile.spectrumX.dmsProfile")
+		case platform == "rtx":
+			return "ra24-rtx", nil
+		case spcx.MultiplaneMode == "none":
+			return "ra24-single-plane", nil
+		case spcx.MultiplaneMode == "swplb":
+			return "ra24-SPX_NetPlugin", nil
+		default:
+			return "ra24-SPX_Multiplane", nil
+		}
+	},
+	"spectrumXSwPlane": spectrumXSwPlane,
 	"spectrumXCIDRPools": func(root any, clusterConfig *config.ClusterConfig) ([]spectrumxaddressing.CIDRPool, error) {
 		var cfg *config.LaunchKitConfig
 		switch v := root.(type) {

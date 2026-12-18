@@ -30,10 +30,14 @@ func dospcxConfigAndProfile(t *testing.T, ra, mode string, planes int) (*config.
 	t.Helper()
 	cfg, err := config.LoadFullConfig(filepath.Join("testdata", "grouping", "mixed-same-type.yaml"), ctrllog.Log)
 	require.NoError(t, err)
-	cfg.NetworkOperator.SelectedRelease = "26.10"
+	cfg.NetworkOperator.SelectedRelease = config.DefaultSPCXReleaseFor(ra)
 	cfg.NetworkOperator.Namespace = "operator-override"
 	cfg.Profile = &config.Profile{Fabric: "ethernet", Deployment: "sriov", Multirail: true, SpectrumX: &config.ProfileSpectrumX{Enable: true, SPCXVersion: ra, MultiplaneMode: mode, NumberOfPlanes: planes, TopologyType: config.SpectrumXTopology2Tier}}
-	raw, err := os.ReadFile(filepath.Join("..", "config", "testdata", "dospcx-configmap.yaml"))
+	fixture := "dospcx-configmap.yaml"
+	if ra == "RA3.2" {
+		fixture = "dms-blueprint.yaml"
+	}
+	raw, err := os.ReadFile(filepath.Join("..", "config", "testdata", fixture))
 	require.NoError(t, err)
 	cfg.Profile.SpectrumX.Profile = string(raw)
 	require.NoError(t, config.NormalizeSpectrumXProfileConfig(cfg.Profile.SpectrumX))

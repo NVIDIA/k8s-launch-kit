@@ -144,8 +144,8 @@ type ComponentVersionCheck struct {
 	Reason  string
 	// ExpectedComponent is the catalog's
 	// networkOperator.componentVersion (e.g.
-	// "network-operator-v26.4.0-beta.9"). Used as the expected
-	// value for every operator/device-plugin component.
+	// "network-operator-v26.4.0-beta.9"). Used by default for
+	// operator/device-plugin components.
 	ExpectedComponent string
 	// ExpectedDOCA is the catalog's docaDriver.version (e.g.
 	// "doca3.4.0-26.04-0.8.4.0-0"). Used as the expected value for
@@ -329,6 +329,12 @@ func applyLegacyFlags(r *ValidationResult) {
 //   - selectedRelease isn't in the embedded catalog
 //   - the cluster has no NicClusterPolicy at all (nothing to check)
 func CheckComponentVersions(ctx context.Context, c client.Client, namespace, selectedRelease string) (*ComponentVersionCheck, error) {
+	return CheckComponentVersionsFromBundle(ctx, c, selectedRelease, nil)
+}
+
+// CheckComponentVersionsFromBundle also honors the desired NIC daemon tag
+// for plan-backed deployments, using the same rule as deploy preflight.
+func CheckComponentVersionsFromBundle(ctx context.Context, c client.Client, selectedRelease string, artifacts *bundle.Bundle) (*ComponentVersionCheck, error) {
 	if selectedRelease == "" {
 		return &ComponentVersionCheck{Skipped: true, Reason: "no networkOperator.selectedRelease in user-config"}, nil
 	}
@@ -354,6 +360,7 @@ func CheckComponentVersions(ctx context.Context, c client.Client, namespace, sel
 		return &ComponentVersionCheck{Skipped: true, Reason: "no NicClusterPolicy in cluster — run `l8k deploy` first"}, nil
 	}
 
+	daemon := preflight.PlanDaemonOverride(artifacts)
 	for i := range ncpList.Items {
 		ncp := &ncpList.Items[i]
 		source := fmt.Sprintf("NicClusterPolicy/%s", ncp.GetName())
@@ -370,7 +377,8 @@ func CheckComponentVersions(ctx context.Context, c client.Client, namespace, sel
 			{Path: []string{"spec", "secondaryNetwork", "multus", "version"}, Section: "secondaryNetwork.multus", Kind: "component"},
 			{Path: []string{"spec", "ofedDriver", "version"}, Section: "ofedDriver", Kind: "doca"},
 		} {
-			r := compareVersion(ncp, source, section, cv.ExpectedComponent, cv.ExpectedDOCA)
+			expected := daemon.ComponentVersion(ncp.GetName(), section.Section, cv.ExpectedComponent)
+			r := compareVersion(ncp, source, section, expected, cv.ExpectedDOCA)
 			if r != nil {
 				cv.Components = append(cv.Components, *r)
 			}

@@ -147,6 +147,7 @@ type Inputs struct {
 	// ExpectedComponentVersion is the per-component image tag (e.g.
 	// "network-operator-v26.4.0-beta.9") used by the NCP check.
 	ExpectedComponentVersion string
+	NICDaemonOverride        NICDaemonOverride
 	// ExpectedDOCAVersion is the catalog's docaDriver.version (e.g.
 	// "doca3.4.0-26.04-0.8.4.0-0"), used by the NCP check's ofedDriver
 	// row.

@@ -279,7 +279,7 @@ l8k discover --save-cluster-config <OUTPUT> [--kubeconfig <PATH>]
 | `--fabric` | — | discovered unanimous link type | Fabric override: `ethernet` or `infiniband`. |
 | `--deployment-type` | — | `sriov` | Deployment override: `sriov`, `rdma_shared`, or `host_device`. |
 | `--multirail` | — | `true` | Multirail override. Use `--multirail=false` to opt out; explicit false is persisted. |
-| `--spectrum-x` | — | disabled | Enable Spectrum-X with an RA version (`RA2.1`, `RA2.2`, `RA2.3`, `RA2.4`, or `RA3.1`). |
+| `--spectrum-x` | — | disabled | Enable Spectrum-X with an RA version (`RA2.1`, `RA2.2`, `RA2.3`, `RA2.4`, `RA3.1` or `RA3.2`). |
 | `--multiplane-mode` | — | derived with Spectrum-X | Spectrum-X mode override: `none`, `swplb`, or `hwplb`. |
 | `--number-of-planes` | — | derived with Spectrum-X | Spectrum-X plane-count override: `1`, `2`, `4`, or `8`. |
 
@@ -533,6 +533,12 @@ readiness inspection still stop discovery. Generation with recorded unmet prereq
 install or repair the operators externally and rerun discovery. Deployment
 always checks current live readiness. On a `SingleReplica` control plane, discovery
 sets `sriov.disableDrain: true` unless the user config already sets it. Use explicit `clusterConfig[].workerNodes` in `--user-config` to bound discovery; the temporary discovery ServiceAccount gets privileged SCC use in its own namespace. Follow the complete prerequisite and review sequence in `docs/user/openshift.md`.
+
+## RA3.2 on Network Operator 27.1
+
+Pass `--spectrum-x RA3.2 --spectrum-x-config blueprint-configmap.yaml`.
+The ConfigMap must contain `data["blueprint.yaml"]`. The NIC templates and
+rail pool share one DMS plan. See [profile selection and string parameters](../../docs/user/spectrum-x.md#ra32-blueprint-and-dms-plan).
 
 ## RA2.4 and RA3.1 integration
 

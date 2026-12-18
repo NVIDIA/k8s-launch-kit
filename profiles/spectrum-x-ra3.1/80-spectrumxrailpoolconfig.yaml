@@ -4,6 +4,9 @@ metadata:
   name: rails{{suffix .ClusterConfig.Identifier}}
   namespace: "{{.NetworkOperator.Namespace}}"
 spec:
+  {{- if eq .Profile.SpectrumX.SPCXVersion "RA3.2" }}
+  dmsPlanParamsRef: {{ printf "%q" .Profile.SpectrumX.PlanName }}
+  {{- end }}
   draEnabled: {{ spectrumXUseDRA .Profile }}
   {{- if .ClusterConfig.NodeSelector }}
   nodeSelector:

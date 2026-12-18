@@ -39,7 +39,7 @@ decides which checks and coverage constitute acceptance for the workload.
 | OpenShift SR-IOV Ethernet | Follow the [OpenShift procedure](openshift.md) with the required operators already installed. | Launch Kit configures those operators; it does not install their Helm charts. |
 | Other OpenShift standard profiles | Select an OpenShift-specific profile and review its generated resources with the operator owners. | Treat these profiles as preview workflows until runtime support for your hardware and release is confirmed. |
 | OpenShift Spectrum-X | No OpenShift variant is available. | Use a supported Kubernetes Spectrum-X environment. |
-| Kubernetes Spectrum-X RA2.1, RA2.2, RA2.3, RA2.4, RA3.1 | Choose a compatible release using the [version matrix](spectrum-x.md#version-matrix) and supply the site profile/topology. | Hardware, fabric and operator versions must match the selected RA requirements. |
+| Kubernetes Spectrum-X RA2.1, RA2.2, RA2.3, RA2.4, RA3.1, RA3.2 | Choose a compatible release using the [version matrix](spectrum-x.md#version-matrix) and supply the site profile/topology. | Hardware, fabric and operator versions must match the selected RA requirements. |
 | DPF inventory and HBN-BGP | Follow [DPF discovery](dpf-workflows.md), [HBN-BGP generation](dpf-generation.md), then the separate [DPF deployment procedure](dpf-deployment.md). | Standalone discovery, generation and deployment are available. The current BF4/HBN-BGP cohort remains beta; this workflow does not qualify every hardware and release combination. Deployment checks provisioning, BGP, routes and directed traffic. Use [standalone DPF validation](dpf-validation.md) to check current state and obtain an HTML report. The composite pipeline remains unavailable. |
 
 Choose a release and hardware combination supported by your platform and
@@ -99,6 +99,7 @@ Check the selected PCI-to-netdev mapping and required character devices using th
 | Spectrum-X RA2.3 | Ethernet | `sriov` | Network Operator 26.7 only; legacy profile ConfigMap |
 | Spectrum-X RA2.4 | Ethernet | `sriov` | Network Operator >=26.10; doSPCX bundle, platformType, optional swPlane/OVS settings; see release prerequisites |
 | Spectrum-X RA3.1 | Ethernet | `sriov` | Same doSPCX contract; eight-plane VR HWPLB generation with compatible NCO and bundle |
+| Spectrum-X RA3.2 | Ethernet | `sriov` | [Blueprint and shared DMS plan](spectrum-x.md#ra32-blueprint-and-dms-plan) on 27.1 or later. |
 
 ## Selection Guidance
 
