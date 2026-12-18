@@ -1002,6 +1002,7 @@ func TestRunNativeCompletedTwoHostRuntime(t *testing.T) {
 		t.Fatalf("final durable/UI evidence missing: %s", report)
 	}
 	h.assertNoReplay()
+	h.assertStandaloneAcceptance(t, result)
 }
 
 func TestRunNativeRuntimeFinalPhysicalExitFences(t *testing.T) {
@@ -1069,39 +1070,28 @@ func TestRunNativeRuntimeFailedMeasurementRetriesWholeMatrix(t *testing.T) {
 }
 
 func TestRunNativeFullAcceptanceRequiresSystemResourceEvidence(t *testing.T) {
-	for _, scenario := range []string{"missing-addon-configuration", "wrong-cluster-cidr"} {
-		t.Run(scenario, func(t *testing.T) {
-			h := newNativeRuntimeHarness(t)
-			path := "/api/v1/namespaces/kube-system/configmaps/kube-proxy"
-			if scenario == "missing-addon-configuration" {
-				delete(h.tenantGets, path)
-				h.missingResource = path
-			} else {
-				object := h.tenantGets[path].(*corev1.ConfigMap).DeepCopy()
-				object.Data["config.conf"] = strings.Replace(object.Data["config.conf"], h.fixture.prepared.execution.plan.Intent().Bootstrap.PodCIDR, "10.255.0.0/16", 1)
-				h.tenantGets[path] = object
-			}
-			result, report, _, err := h.run()
-			if err == nil || result.TrafficValidated || result.State == RunStateValidated || result.Validation == nil || result.Validation.ExitCode() == 0 || result.LastCompletedStage == hbnRuntimeStage {
-				t.Fatalf("system defect accepted: err=%v %s", err, nativeAcceptanceDiagnostics(result))
-			}
-			row := nativeAcceptanceRow(t, result, "tenant/kube-proxy/configuration")
-			if row.Outcome.State != validation.Failed {
-				t.Fatalf("configuration defect lost: %+v", row)
-			}
-			for _, id := range []validation.CheckID{"tenant/kube-proxy/daemonset", "tenant/kube-proxy/device/SERIAL-A", "tenant/kube-proxy/device/SERIAL-B"} {
-				if row := nativeAcceptanceRow(t, result, id); row.Outcome.State != validation.Passed {
-					t.Fatalf("independent addon health suppressed: %+v", row)
-				}
-			}
-			// Healthy HBN still executes once, proving it cannot mask the resource defect.
-			h.assertFencedMatrix(result.HBNRuntime)
-			if len(h.commandRows) != 4 || len(h.trafficRows) != 2 || bytes.Contains(report, []byte("HBN_RUNTIME_COHORT_VALIDATED")) {
-				t.Fatalf("wrong failed-acceptance runtime/completion evidence: commands=%v traffic=%v", h.commandRows, h.trafficRows)
-			}
-			h.assertNoReplay()
-		})
+	h := newNativeRuntimeHarness(t)
+	delete(h.tenantGets, proxyConfigPath)
+	h.missingResource = proxyConfigPath
+	result, report, _, err := h.run()
+	if err == nil || result.TrafficValidated || result.State == RunStateValidated || result.Validation == nil || result.Validation.ExitCode() == 0 || result.LastCompletedStage == hbnRuntimeStage {
+		t.Fatalf("system defect accepted: err=%v %s", err, nativeAcceptanceDiagnostics(result))
 	}
+	row := nativeAcceptanceRow(t, result, "tenant/kube-proxy/configuration")
+	if row.Outcome.State != validation.Failed {
+		t.Fatalf("configuration defect lost: %+v", row)
+	}
+	for _, id := range []validation.CheckID{"tenant/kube-proxy/daemonset", "tenant/kube-proxy/device/SERIAL-A", "tenant/kube-proxy/device/SERIAL-B"} {
+		if row := nativeAcceptanceRow(t, result, id); row.Outcome.State != validation.Passed {
+			t.Fatalf("independent addon health suppressed: %+v", row)
+		}
+	}
+	// Healthy HBN still executes once, proving it cannot mask the resource defect.
+	h.assertFencedMatrix(result.HBNRuntime)
+	if len(h.commandRows) != 4 || len(h.trafficRows) != 2 || bytes.Contains(report, []byte("HBN_RUNTIME_COHORT_VALIDATED")) {
+		t.Fatalf("wrong failed-acceptance runtime/completion evidence: commands=%v traffic=%v", h.commandRows, h.trafficRows)
+	}
+	h.assertNoReplay()
 }
 
 func TestRunNativeRuntimeRequiresFreshImageAuthority(t *testing.T) {
@@ -1147,13 +1137,8 @@ func TestRunNativeCancellationAfterAcceptancePublication(t *testing.T) {
 	h.assertNoReplay()
 }
 
-func TestRunNativeStandaloneFullAcceptanceUsesSameCurrentState(t *testing.T) {
-	h := newNativeRuntimeHarness(t)
-	deployed, _, _, err := h.run()
-	if err != nil {
-		t.Fatalf("deployment baseline: %v %s", err, nativeAcceptanceDiagnostics(deployed))
-	}
-	h.assertNoReplay()
+func (h *nativeRuntimeHarness) assertStandaloneAcceptance(t *testing.T, deployed RunResult) {
+	t.Helper()
 	beforeCommands, beforeTraffic := len(h.commandRows), len(h.trafficRows)
 	operationReads := h.calls["management GET /api/v1/namespaces/"+h.operation.Namespace+"/configmaps/"+h.operation.Name]
 	plan := h.fixture.prepared.execution.plan

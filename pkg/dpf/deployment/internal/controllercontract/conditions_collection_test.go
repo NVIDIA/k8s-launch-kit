@@ -35,3 +35,33 @@ func TestConditionsCollectionDistinguishesMissingFromMalformed(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkloadConditionShapes(t *testing.T) {
+	rules := testRules(t)
+	for _, tc := range []struct {
+		name       string
+		conditions any
+		want       string
+	}{
+		{"scalar", "malformed", "RESOURCE_STATUS_INVALID"},
+		{"malformed list entry", []any{int64(1)}, "RESOURCE_STATUS_INVALID"},
+		{"empty list", []any{}, "READINESS_CONDITION_MISSING"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service := dpfObject("DPUService", map[string]any{"observedGeneration": int64(2), "conditions": tc.conditions})
+			service.SetAPIVersion("svc.dpu.nvidia.com/v1alpha1")
+			if got := rules.ValidationWorkloadReadiness(service); got.Ready || got.ReasonCode != tc.want {
+				t.Errorf("service readiness = %+v, want %s", got, tc.want)
+			}
+			shard := dpfObject("NodeServiceInterfaces", map[string]any{
+				"observedGeneration": int64(2),
+				"conditions":         []any{conditionMap("Ready", "True", "Success", 2), conditionMap("NodeServiceInterfacesReconciled", "True", "Success", 2)},
+				"interfaceStatuses":  []any{map[string]any{"name": "selected", "conditions": tc.conditions}},
+			})
+			shard.SetAPIVersion("svc.dpu.nvidia.com/v1alpha1")
+			if got := rules.ValidationNSIEntryReady(shard, "selected"); got.Ready || got.ReasonCode != tc.want {
+				t.Errorf("selected interface readiness = %+v, want %s", got, tc.want)
+			}
+		})
+	}
+}

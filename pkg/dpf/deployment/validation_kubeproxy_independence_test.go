@@ -46,6 +46,18 @@ func (r kubeProxyDiagnosticTransport) RoundTrip(request *http.Request) (*http.Re
 }
 
 func TestValidationKubeProxyIndependentChecks(t *testing.T) {
+	setClusterCIDR := func(cidr string) func(map[string]any) {
+		return func(objects map[string]any) {
+			config := objects[proxyConfigPath].(*corev1.ConfigMap)
+			lines := strings.Split(config.Data["config.conf"], "\n")
+			for i, line := range lines {
+				if strings.HasPrefix(line, "clusterCIDR:") {
+					lines[i] = "clusterCIDR: " + cidr
+				}
+			}
+			config.Data["config.conf"] = strings.Join(lines, "\n")
+		}
+	}
 	for _, test := range []struct {
 		name          string
 		mutate        func(map[string]any)
@@ -57,16 +69,8 @@ func TestValidationKubeProxyIndependentChecks(t *testing.T) {
 		drift         bool
 	}{
 		{name: "healthy", configuration: validation.Passed, daemonset: validation.Passed, pods: validation.Passed, aggregate: validation.Passed},
-		{name: "empty CIDR does not hide healthy Pods", mutate: func(objects map[string]any) {
-			config := objects[proxyConfigPath].(*corev1.ConfigMap)
-			lines := strings.Split(config.Data["config.conf"], "\n")
-			for i, line := range lines {
-				if strings.HasPrefix(line, "clusterCIDR:") {
-					lines[i] = "clusterCIDR: \"\""
-				}
-			}
-			config.Data["config.conf"] = strings.Join(lines, "\n")
-		}, configuration: validation.Failed, daemonset: validation.Passed, pods: validation.Passed, aggregate: validation.Failed},
+		{name: "empty CIDR does not hide healthy Pods", mutate: setClusterCIDR(`""`), configuration: validation.Failed, daemonset: validation.Passed, pods: validation.Passed, aggregate: validation.Failed},
+		{name: "wrong CIDR does not hide healthy Pods", mutate: setClusterCIDR("10.255.0.0/16"), configuration: validation.Failed, daemonset: validation.Passed, pods: validation.Passed, aggregate: validation.Failed},
 		{name: "denied config does not hide healthy Pods", before: func(_ map[string]any, path string, _ int) *metav1.Status {
 			if path == proxyConfigPath {
 				return &metav1.Status{TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Status"}, Status: metav1.StatusFailure, Reason: metav1.StatusReasonForbidden, Code: http.StatusForbidden, Message: "test reader cannot access configuration"}

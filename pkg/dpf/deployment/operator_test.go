@@ -157,7 +157,7 @@ func TestEnsureOperatorRejectsRenderedResourceCollisionBeforeInstall(t *testing.
 	if err != nil {
 		t.Fatalf("prepareOperator() error = %v", err)
 	}
-	guardErr := errors.New("a rendered DPF chart resource already exists")
+	guardErr := errors.New("a rendered DPF chart resource already exists: secret request path and server detail")
 	actions := &fakeOperatorActions{getErr: driver.ErrReleaseNotFound, resourceCheckErr: guardErr}
 	err = ensureOperator(context.Background(), plan, actions)
 	if err == nil || !strings.Contains(err.Error(), "not safe to install") {
@@ -166,24 +166,11 @@ func TestEnsureOperatorRejectsRenderedResourceCollisionBeforeInstall(t *testing.
 	if len(actions.installs) != 0 {
 		t.Fatalf("collision caused %d Helm installs, want none", len(actions.installs))
 	}
+	if strings.Contains(err.Error(), "secret request path") {
+		t.Fatal("private resource details leaked")
+	}
 	if actions.resourceChecks != 1 {
 		t.Fatalf("preflight checks = %d, want 1", actions.resourceChecks)
-	}
-}
-
-func TestEnsureOperatorDoesNotExposeResourceGuardErrors(t *testing.T) {
-	request := operatorTestRequest(t)
-	plan, err := prepareOperator(request)
-	if err != nil {
-		t.Fatalf("prepareOperator() error = %v", err)
-	}
-	actions := &fakeOperatorActions{getErr: driver.ErrReleaseNotFound, resourceCheckErr: errors.New("secret request path and server detail")}
-	err = ensureOperator(context.Background(), plan, actions)
-	if err == nil || strings.Contains(err.Error(), "secret request path") {
-		t.Fatalf("ensureOperator() error = %v, want a redacted guard failure", err)
-	}
-	if len(actions.installs) != 0 {
-		t.Fatalf("guard error caused %d Helm installs, want none", len(actions.installs))
 	}
 }
 

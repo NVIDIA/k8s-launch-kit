@@ -14,27 +14,39 @@ apply to agent-assisted contributions; `CLAUDE.md` points to the same guide.
 
 ### Continuous integration
 
-Build, test, and lint jobs use `Mellanox/cloud-orchestration-reusable-workflows`.
-Go and golangci-lint versions are selected centrally. CI retains documentation
-contract checks and cross-platform builds, and combines race detection and
-coverage in each test run. `make lint` installs a versioned local binary;
-`GOLANGCILINT_VERSION` can select the same version used by CI.
+Launch Kit defines its build, lint and test jobs in `.github/workflows/ci.yml`.
+They start independently and use the Go version from `go.mod`. One build job
+checks the native CLI and documentation before cross-compiling both Linux
+binaries. The other builds Windows and both macOS binaries. Each uses its
+own Go cache key. CI and release tests share a separate key for builds
+with race detection enabled.
+
+CI runs `make lint` on every change and caches the versioned binary and
+analysis data. The Makefile selects the same linter version locally and in CI.
+Run `make lint` without overriding `GOLANGCILINT_VERSION` to reproduce CI.
+
 The full race-and-coverage run uses a 45-minute per-package timeout because the
 DPF lifecycle suite renders and verifies the retained operator schemas across
 many failure paths. To reproduce that gate, use
 `go test -v -race -timeout=45m -count=1 -coverprofile=coverage.out ./...`.
-CI and release testing run the same suite across six jobs. One runs every package
-except `pkg/dpf/deployment`, including that package's subpackages. Five jobs
-split the deployment package's top-level tests, runnable examples, and fuzz seed
-tests. Each job takes every fifth name from the sorted Go test list, so subtests
-run together and new tests are picked up automatically.
+CI and release testing use the same twelve jobs. To reproduce a job, run
+`bash scripts/test-ci.sh <index> 12` from the repository root.
 
-Run `bash scripts/test-ci.sh 0 6` for the other packages or replace `0` with
-`1` through `5` to reproduce a deployment shard. Each job writes its own coverage
+| Index | Tests |
+| --- | --- |
+| 0 | All other packages, including subpackages of the dedicated packages |
+| 1 | `pkg/dpf/app` |
+| 2 | `pkg/dpf/generation` |
+| 3 | `pkg/target/dpf` |
+| 4–11 | Eight shards of `pkg/dpf/deployment` |
+
+Each deployment shard takes every eighth name from the sorted list of top-level
+tests, runnable examples and fuzz seed tests. Subtests run together and new
+tests are picked up automatically. Each job writes its own coverage
 profile and allows 60 minutes, including setup and compilation. Use the full
 command above to measure combined repository coverage.
 
-DPF deployment fixtures use the pinned operator chart with optional Grafana
+DPF deployment and generation fixtures use the pinned operator chart with optional Grafana
 dashboards disabled, avoiding repeated parsing of dashboard JSON in lifecycle
 cases. They retain the real operator resources and complete CRD schemas. The
 bootstrap chart tests separately verify that default rendering includes both

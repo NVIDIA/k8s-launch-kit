@@ -50,11 +50,11 @@ func TestOperationLostACKControllerAdvanceObservesWithoutEffects(t *testing.T) {
 			client := recoveryActivationClient{f.client}
 			testTenant(f.controlPlane.tenant.Client).source = client
 			reboot := &recoveryRebooter{fixture: &f}
-			run := func() error {
-				_, err := runActivationStage(f.ctx, client, f.prepared, f.controlPlane, f.workload, f.inventory, f.request, testJournal(f.prepared.execution), time.Millisecond, time.Second, reboot)
+			run := func(ctx context.Context, interval time.Duration) error {
+				_, err := runActivationStage(ctx, client, f.prepared, f.controlPlane, f.workload, f.inventory, f.request, testJournal(f.prepared.execution), interval, time.Second, reboot)
 				return err
 			}
-			if err := run(); err == nil || store.lose {
+			if err := run(f.ctx, time.Millisecond); err == nil || store.lose {
 				t.Fatalf("did not lose completion after ACK: %v", err)
 			}
 			f.prepared.operation = reopenOperation(t, memory)
@@ -90,7 +90,19 @@ func TestOperationLostACKControllerAdvanceObservesWithoutEffects(t *testing.T) {
 				_ = unstructured.SetNestedSlice(f.client.dpus[0].Object, []any{conditionMap("NodeEffectReady", "True", "Success", 1), conditionMap("NodeEffectRemoved", "False", "Pending", 1), conditionMap("Ready", "True", "Success", 1)}, "status", "conditions")
 			}
 			patches, claims, submissions := len(f.client.patches), f.client.guardCalls, reboot.submissions
-			err := run()
+			var err error
+			if mode == "missing NodeEffectRemoved" {
+				// The pending condition never changes. Bound only recovery and allow repeated observations.
+				ctx, cancel := context.WithTimeout(f.ctx, 2500*time.Millisecond)
+				defer cancel()
+				err = run(ctx, time.Second)
+				var failure *ReconciliationError
+				if !errors.Is(err, context.DeadlineExceeded) || !errors.As(err, &failure) || failure.ReasonCode != "ACTIVATION_CHILDREN_TIMEOUT" {
+					t.Fatalf("want incomplete activation scope timeout, got %v", err)
+				}
+			} else {
+				err = run(f.ctx, time.Millisecond)
+			}
 			if (mode == "complete") != (err == nil) {
 				t.Fatalf("recovery mode %s: %v", mode, err)
 			}
