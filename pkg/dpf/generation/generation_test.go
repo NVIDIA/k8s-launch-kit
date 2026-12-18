@@ -524,10 +524,7 @@ func cloneInputs(in Inputs) Inputs {
 	out.OperatorArchive = bytes.Clone(in.OperatorArchive)
 	out.HBNChartArchive = bytes.Clone(in.HBNChartArchive)
 	out.SourceConfig = bytes.Clone(in.SourceConfig)
-	out.Operator.Values = map[string]any{}
-	for key, value := range in.Operator.Values {
-		out.Operator.Values[key] = value
-	}
+	out.Operator.Values = cloneAnyMap(in.Operator.Values)
 	out.Operator.Bootstrap.Devices = append([]bootstrap.Device(nil), in.Operator.Bootstrap.Devices...)
 	out.Operator.Bootstrap.Tenant.Labels = cloneLabels(in.Operator.Bootstrap.Tenant.Labels)
 	out.Operator.Bootstrap.Tenant.NodeSelector = cloneLabels(in.Operator.Bootstrap.Tenant.NodeSelector)
@@ -536,19 +533,11 @@ func cloneInputs(in Inputs) Inputs {
 		out.Workload.Devices[i].SelectorLabels = cloneLabels(in.Workload.Devices[i].SelectorLabels)
 	}
 	out.Workload.DPUClusterSelector = cloneLabels(in.Workload.DPUClusterSelector)
-	out.Workload.FlavorSpec = cloneTestMap(in.Workload.FlavorSpec)
-	out.Workload.HBNResources = cloneTestMap(in.Workload.HBNResources)
+	out.Workload.FlavorSpec = cloneAnyMap(in.Workload.FlavorSpec)
+	out.Workload.HBNResources = cloneAnyMap(in.Workload.HBNResources)
 	out.Workload.Software.PLDM = map[string]config.Artifact{}
 	for key, value := range in.Workload.Software.PLDM {
 		out.Workload.Software.PLDM[key] = value
-	}
-	return out
-}
-
-func cloneTestMap(in map[string]any) map[string]any {
-	out := make(map[string]any, len(in))
-	for key, value := range in {
-		out[key] = value
 	}
 	return out
 }

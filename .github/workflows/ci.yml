@@ -31,14 +31,14 @@ jobs:
               go.sum
               Makefile
             command: make build-windows build-darwin build-darwin-arm64
-    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@12e87c43808276ce9b7e91cbb01b3e8e1b011435
+    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@f1ed460e2f6200bd40bc5fd628820be6a5a6e944
     with:
       timeout-minutes: 60
       cache-dependency-path: ${{ matrix.dependencies }}
       command: ${{ matrix.command }}
 
   lint:
-    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@12e87c43808276ce9b7e91cbb01b3e8e1b011435
+    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@f1ed460e2f6200bd40bc5fd628820be6a5a6e944
     with:
       timeout-minutes: 60
       cache-golangci-lint: true
