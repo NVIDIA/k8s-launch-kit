@@ -37,7 +37,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [packages, deployment-1, deployment-2, deployment-3, deployment-4, deployment-5]
+        lane:
+          - packages
+          - dpf-app
+          - dpf-generation
+          - dpf-target
+          - deployment-1
+          - deployment-2
+          - deployment-3
+          - deployment-4
+          - deployment-5
+          - deployment-6
+          - deployment-7
+          - deployment-8
     steps:
       - name: Check out code
         uses: actions/checkout@v7

@@ -63,7 +63,8 @@ func generationInputs(t *testing.T) Inputs {
 	return Inputs{
 		Operator: bootstrap.OperatorRenderInputs{
 			ReleaseVersion: "26.8.0", ReleaseName: "dpf-operator", KubernetesVersion: "1.35.4",
-			Values: map[string]any{}, Bootstrap: bootstrapInputs,
+			// Dashboard ConfigMaps are covered by the default chart rendering test.
+			Values: map[string]any{"grafanaDashboards": map[string]any{"enabled": false}}, Bootstrap: bootstrapInputs,
 		},
 		OperatorArchive: operatorArchive,
 		Workload: hbnrender.Inputs{

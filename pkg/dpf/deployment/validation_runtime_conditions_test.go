@@ -13,23 +13,19 @@ import (
 )
 
 func TestValidationNativeMalformedConditionsBlockRunnerWithoutRetry(t *testing.T) {
+	// Exercise retry policy here. The controller contract tests cover individual condition shapes.
 	prepared := prepareValidationFixture(t, []string{"SERIAL-A"})
 	for _, test := range []struct {
 		name, kind             string
-		entry, missing, empty  bool
+		entry, missing         bool
 		parentMissing, pending bool
 		conditions             any
 	}{
 		{name: "HBN condition map", kind: "DPUService", conditions: map[string]any{"Ready": "malformed"}},
-		{name: "HBN scalar collection", kind: "DPUService", conditions: "malformed"},
-		{name: "HBN malformed list entry", kind: "DPUService", conditions: []any{"malformed"}},
 		{name: "HBN missing collection remains Pending", kind: "DPUService", missing: true, pending: true},
-		{name: "HBN empty collection remains Pending", kind: "DPUService", empty: true, pending: true},
 		{name: "NSI selected entry condition map", kind: "NodeServiceInterfaces", entry: true, conditions: map[string]any{"Ready": "malformed"}},
-		{name: "NSI selected entry malformed list", kind: "NodeServiceInterfaces", entry: true, conditions: []any{int64(1)}},
 		{name: "NSI malformed entry behind missing parent conditions", kind: "NodeServiceInterfaces", entry: true, parentMissing: true, conditions: map[string]any{"Ready": "malformed"}},
 		{name: "NSI missing selected entry collection remains Pending", kind: "NodeServiceInterfaces", entry: true, missing: true, pending: true},
-		{name: "NSI empty selected entry collection remains Pending", kind: "NodeServiceInterfaces", entry: true, empty: true, pending: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			actual, children := n3cRuntimeAdapterFixtureFromPreparation(t, prepared)
@@ -54,17 +50,13 @@ func TestValidationNativeMalformedConditionsBlockRunnerWithoutRetry(t *testing.T
 				if call > 1 {
 					return // A retry would see healthy state; malformed evidence must prevent it.
 				}
-				conditions := test.conditions
-				if test.empty {
-					conditions = []any{}
-				}
 				if test.entry {
 					statuses, _, _ := unstructured.NestedSlice(target.Object, "status", "interfaceStatuses")
 					entry := statuses[0].(map[string]any)
 					if test.missing {
 						delete(entry, "conditions")
 					} else {
-						entry["conditions"] = conditions
+						entry["conditions"] = test.conditions
 					}
 					_ = unstructured.SetNestedSlice(target.Object, statuses, "status", "interfaceStatuses")
 					if test.parentMissing {
@@ -73,7 +65,7 @@ func TestValidationNativeMalformedConditionsBlockRunnerWithoutRetry(t *testing.T
 				} else if test.missing {
 					unstructured.RemoveNestedField(target.Object, "status", "conditions")
 				} else {
-					_ = unstructured.SetNestedField(target.Object, conditions, "status", "conditions")
+					_ = unstructured.SetNestedField(target.Object, test.conditions, "status", "conditions")
 				}
 			}
 			checks, scope, err := validationRuntimeChecks(actual.native.desired.plan)

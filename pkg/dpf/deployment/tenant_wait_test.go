@@ -276,10 +276,11 @@ func TestWaitTenantReadyPersistsCancellationAndStopsOnJournalFailure(t *testing.
 			pending.observed.TenantControlPlane.Object["status"].(map[string]any)["kubernetesResources"].(map[string]any)["version"].(map[string]any)["status"] = "Provisioning"
 			return pending, nil
 		})
+		journal := newTenantWaitJournal(t, verifier.digest)
+		rules := testRules(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 		defer cancel()
-		journal := newTenantWaitJournal(t, verifier.digest)
-		_, err := waitTenantReady(testRules(t), ctx, resources, source, expected, fixture.observed.DPUCluster, "dc-uid", verifier, journal, time.Second)
+		_, err := waitTenantReady(rules, ctx, resources, source, expected, fixture.observed.DPUCluster, "dc-uid", verifier, journal, time.Second)
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("timeout result: %v", err)
 		}
