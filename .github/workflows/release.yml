@@ -58,7 +58,11 @@ jobs:
         uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
-          cache: true
+          # Keep race-instrumented builds separate from the default Go cache.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            scripts/test-ci.sh
 
       - name: Download dependencies
         run: go mod download

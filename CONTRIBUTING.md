@@ -18,7 +18,8 @@ Launch Kit defines its build, lint and test jobs in `.github/workflows/ci.yml`.
 They start independently and use the Go version from `go.mod`. One build job
 checks the native CLI and documentation before cross-compiling both Linux
 binaries. The other builds Windows and both macOS binaries. Each uses its
-own Go cache key.
+own Go cache key. CI and release tests share a separate key for builds
+with race detection enabled.
 
 CI runs `make lint` on every change and caches the versioned binary and
 analysis data. The Makefile selects the same linter version locally and in CI.

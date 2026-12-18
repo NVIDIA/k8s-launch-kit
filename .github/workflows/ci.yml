@@ -94,6 +94,11 @@ jobs:
       - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
+          # Keep race-instrumented builds separate from the default Go cache.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            scripts/test-ci.sh
       - name: Run tests
         run: bash scripts/test-ci.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
 
