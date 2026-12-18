@@ -323,7 +323,7 @@ func markDeployTargetScopes() {
 	setFlagTargetScope(deployCmd, []target.Name{target.DPF}, "resume", "inventory")
 	setFlagTargetScope(deployCmd, []target.Name{target.Host, target.DPF}, "dry-run", "deploy-timeout", "user-config", "deployment-files")
 	setFlagTargetScope(deployCmd, []target.Name{target.Host},
-		"flavor", "kubeconfig", "network-operator-namespace", "overwrite-existing", "skip-network-operator-helm")
+		"flavor", "kubeconfig", "network-operator-namespace", "overwrite-existing", "install-operators", "skip-network-operator-helm")
 }
 
 func markValidateTargetScopes() {

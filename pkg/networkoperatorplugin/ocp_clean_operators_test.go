@@ -385,6 +385,27 @@ var _ = ginkgo.Describe("OpenShift generated OLM teardown", func() {
 		gomega.Expect(c.Get(context.Background(), client.ObjectKeyFromObject(sub), sub.DeepCopy())).To(gomega.Succeed())
 	})
 
+	ginkgo.It("rechecks and retries when an OLM status write races the conditional delete", func() {
+		_, _, sub, _, _ := ocpOperatorCleanFixture()
+		var versions []string
+		c := interceptor.NewClient(ocpOperatorCleanClient(sub), interceptor.Funcs{Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			resolved := &client.DeleteOptions{}
+			resolved.ApplyOptions(opts)
+			versions = append(versions, *resolved.Preconditions.ResourceVersion)
+			if len(versions) == 1 {
+				live := sub.DeepCopy()
+				gomega.Expect(c.Get(ctx, client.ObjectKeyFromObject(live), live)).To(gomega.Succeed())
+				live.Object["status"] = map[string]interface{}{"state": "UpgradePending"}
+				gomega.Expect(c.Update(ctx, live)).To(gomega.Succeed())
+				return apierrors.NewConflict(schema.GroupResource{Group: "operators.coreos.com", Resource: "subscriptions"}, obj.GetName(), errors.New("modified"))
+			}
+			return c.Delete(ctx, obj, opts...)
+		}})
+		gomega.Expect(deleteOCPOperatorObject(context.Background(), c, sub, CleanOptions{PollInterval: time.Millisecond})).To(gomega.Succeed())
+		gomega.Expect(versions).To(gomega.HaveLen(2))
+		gomega.Expect(versions[1]).NotTo(gomega.Equal(versions[0]))
+	})
+
 	ginkgo.It("honors retained manifest intent even when that revised artifact was never applied", func() {
 		cfg, artifacts, sub, csv, group := ocpOperatorCleanFixture()
 		files := artifacts.Files()

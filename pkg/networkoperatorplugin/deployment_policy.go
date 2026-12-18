@@ -5,11 +5,11 @@ package networkoperatorplugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/nvidia/k8s-launch-kit/pkg/bundle"
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
-	pkgerrors "github.com/nvidia/k8s-launch-kit/pkg/errors"
 	"github.com/nvidia/k8s-launch-kit/pkg/hostplatform"
 	"github.com/nvidia/k8s-launch-kit/pkg/networkoperatorplugin/preflight"
 	"github.com/nvidia/k8s-launch-kit/pkg/ui"
@@ -23,6 +23,7 @@ import (
 // Readiness is selected separately through resourceReadPolicy.
 type deploymentPolicy interface {
 	prepare(*bundle.Bundle) (deploymentObjects, error)
+	installOperators(context.Context, client.Client, deploymentObjects, DeployOptions) error
 	checkPrerequisites(context.Context, client.Client, *bundle.Bundle, *config.LaunchKitConfig) error
 	bootstrap(context.Context, client.Client, *bundle.Bundle, DeployOptions, helmValuesInstaller) error
 	preflight(context.Context, client.Client, *bundle.Bundle, DeployOptions) error
@@ -51,17 +52,33 @@ func (kubernetesDeploymentPolicy) prepare(artifacts *bundle.Bundle) (deploymentO
 }
 
 func (openShiftDeploymentPolicy) prepare(artifacts *bundle.Bundle) (deploymentObjects, error) {
+	if _, present := artifacts.ValuesContent(); present {
+		return deploymentObjects{}, errors.New("OpenShift deployment contains values.yaml; regenerate with --flavor ocp and remove stale Helm values")
+	}
 	return prepareDeploymentObjects(artifacts, true)
+}
+
+// Kubernetes operators are not managed through OLM.
+func (kubernetesDeploymentPolicy) installOperators(context.Context, client.Client, deploymentObjects, DeployOptions) error {
+	return nil
+}
+
+// installOperators applies the generated OLM install artifacts and waits for the
+// operators to be ready, only when opted in via --install-operators.
+func (openShiftDeploymentPolicy) installOperators(ctx context.Context, c client.Client, selected deploymentObjects, opts DeployOptions) error {
+	if !opts.InstallOperators || len(selected.operatorInstall) == 0 {
+		return nil
+	}
+	out := ui.FromContext(ctx)
+	out.Section("Phase 0 — OLM operator installation")
+	return installOCPOperators(ctx, c, selected.operatorInstall, opts, out)
 }
 
 func (kubernetesDeploymentPolicy) checkPrerequisites(context.Context, client.Client, *bundle.Bundle, *config.LaunchKitConfig) error {
 	return nil
 }
 
-func (openShiftDeploymentPolicy) checkPrerequisites(ctx context.Context, c client.Client, artifacts *bundle.Bundle, cfg *config.LaunchKitConfig) error {
-	if _, present := artifacts.ValuesContent(); present {
-		return pkgerrors.NewValidationError("OpenShift deployment contains values.yaml; regenerate with --flavor ocp and remove stale Helm values", nil, "Remove stale values.yaml")
-	}
+func (openShiftDeploymentPolicy) checkPrerequisites(ctx context.Context, c client.Client, _ *bundle.Bundle, cfg *config.LaunchKitConfig) error {
 	return operatorReadinessError(CheckOCPOperators(ctx, c, cfg, true), cfg)
 }
 

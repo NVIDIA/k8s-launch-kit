@@ -53,6 +53,7 @@ type DeployRequest struct {
 	ConfigDir         string
 	OperatorNamespace string
 	OverwriteExisting bool
+	InstallOperators  bool
 
 	SkipNetworkOperatorHelm Explicit[bool]
 

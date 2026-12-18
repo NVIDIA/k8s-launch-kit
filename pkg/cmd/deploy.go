@@ -39,6 +39,10 @@ var (
 	// values that differ from the rendered values.yaml. Off by default
 	// so accidental re-runs don't clobber a user's hand-tuned install.
 	overwriteExistingFlag bool
+	// installOperatorsFlag opts into applying the generated OLM install
+	// artifacts and waiting for the operators to become ready before the rest
+	// of the deploy. Off by default: operators must already be installed.
+	installOperatorsFlag bool
 )
 
 // DefaultDeploymentDir is the default directory `l8k generate` writes
@@ -121,6 +125,7 @@ uncertain reset claims permit observation only.`,
 				ConfigDir:         configDir,
 				OperatorNamespace: networkOperatorNamespace,
 				OverwriteExisting: overwriteExistingFlag,
+				InstallOperators:  installOperatorsFlag,
 				SkipNetworkOperatorHelm: hosttarget.Explicit[bool]{
 					Value: skipNetworkOperatorHelm,
 					Set:   cmd.Flags().Changed("skip-network-operator-helm"),
@@ -150,6 +155,7 @@ func init() {
 	deployCmd.Flags().DurationVar(&deployTimeout, "deploy-timeout", 0, "Maximum end-to-end deploy budget (e.g. 45m, 2h). Host: 0 means no deadline. DPF: 0 defaults to two hours; maximum two hours.")
 	deployCmd.Flags().BoolVar(&overwriteExistingFlag, "overwrite-existing", false, "Converge the cluster to the rendered manifests when preflight detects drift: helm upgrade the chart on chart-version/values mismatch, delete stray Network Operator CRs in the operator namespace, and rewrite NicClusterPolicy component versions via SSA. Off by default — preflight fails fast and lists what would change.")
 	deployCmd.Flags().BoolVar(&skipNetworkOperatorHelm, "skip-network-operator-helm", false, "Skip Network Operator Helm chart installation and Helm-specific preflight checks")
+	deployCmd.Flags().BoolVar(&installOperatorsFlag, "install-operators", false, "On OpenShift, apply the generated OLM install artifacts (Namespace, OperatorGroup, Subscription) and wait for the operators to be Ready before deploying. Off by default: operators must already be installed.")
 
 	setFlagGroup(deployCmd, "kubeconfig", GroupCommon)
 	setFlagGroup(deployCmd, "user-config", GroupCommon)
@@ -160,6 +166,7 @@ func init() {
 	setFlagGroup(deployCmd, "deploy-timeout", GroupExecution)
 	setFlagGroup(deployCmd, "dry-run", GroupExecution)
 	setFlagGroup(deployCmd, "overwrite-existing", GroupDeploy)
+	setFlagGroup(deployCmd, "install-operators", GroupDeploy)
 	setFlagGroup(deployCmd, "skip-network-operator-helm", GroupCommon)
 	markDeployTargetScopes()
 }

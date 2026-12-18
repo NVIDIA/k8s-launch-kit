@@ -21,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -457,27 +458,37 @@ func sameOCPOperatorTargets(before, after ocpCleanOperator) bool {
 }
 
 func deleteOCPOperatorObject(ctx context.Context, c client.Client, target *unstructured.Unstructured, opts CleanOptions) error {
-	current := target.DeepCopy()
-	if err := c.Get(ctx, client.ObjectKeyFromObject(current), current); apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	if current.GetUID() != target.GetUID() || !reflect.DeepEqual(current.Object["spec"], target.Object["spec"]) ||
-		!reflect.DeepEqual(current.GetOwnerReferences(), target.GetOwnerReferences()) || !maps.Equal(current.GetLabels(), target.GetLabels()) {
-		return fmt.Errorf("%s %s changed before operator uninstall", current.GetKind(), client.ObjectKeyFromObject(current))
-	}
-	for _, key := range []string{launchKitVersionAnnotation, ocpCleanOwnerAnnotation, ocpCleanRetainAnnotation, ocpRollbackAnnotation, "olm.copiedFrom"} {
-		if current.GetAnnotations()[key] != target.GetAnnotations()[key] {
-			return fmt.Errorf("%s %s ownership changed before operator uninstall", current.GetKind(), client.ObjectKeyFromObject(current))
+	var uid types.UID
+	// OLM can write status between the recheck and the delete.
+	err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		uid = ""
+		current := target.DeepCopy()
+		if err := c.Get(ctx, client.ObjectKeyFromObject(current), current); apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
+			return nil
+		} else if err != nil {
+			return err
 		}
-	}
-	uid, version := current.GetUID(), current.GetResourceVersion()
-	if uid == "" || version == "" {
-		return fmt.Errorf("operator uninstall target has no UID or resourceVersion")
-	}
-	if err := c.Delete(ctx, current, client.PropagationPolicy(metav1.DeletePropagationForeground), client.Preconditions{UID: &uid, ResourceVersion: &version}); err != nil && !apierrors.IsNotFound(err) && !meta.IsNoMatchError(err) {
-		return fmt.Errorf("uninstall %s %s: %w", current.GetKind(), client.ObjectKeyFromObject(current), err)
+		if current.GetUID() != target.GetUID() || !reflect.DeepEqual(current.Object["spec"], target.Object["spec"]) ||
+			!reflect.DeepEqual(current.GetOwnerReferences(), target.GetOwnerReferences()) || !maps.Equal(current.GetLabels(), target.GetLabels()) {
+			return fmt.Errorf("%s %s changed before operator uninstall", current.GetKind(), client.ObjectKeyFromObject(current))
+		}
+		for _, key := range []string{launchKitVersionAnnotation, ocpCleanOwnerAnnotation, ocpCleanRetainAnnotation, ocpRollbackAnnotation, "olm.copiedFrom"} {
+			if current.GetAnnotations()[key] != target.GetAnnotations()[key] {
+				return fmt.Errorf("%s %s ownership changed before operator uninstall", current.GetKind(), client.ObjectKeyFromObject(current))
+			}
+		}
+		version := current.GetResourceVersion()
+		if current.GetUID() == "" || version == "" {
+			return fmt.Errorf("operator uninstall target has no UID or resourceVersion")
+		}
+		uid = current.GetUID()
+		if err := c.Delete(ctx, current, client.PropagationPolicy(metav1.DeletePropagationForeground), client.Preconditions{UID: &uid, ResourceVersion: &version}); err != nil && !apierrors.IsNotFound(err) && !meta.IsNoMatchError(err) {
+			return fmt.Errorf("uninstall %s %s: %w", current.GetKind(), client.ObjectKeyFromObject(current), err)
+		}
+		return nil
+	})
+	if err != nil || uid == "" {
+		return err
 	}
 	return pollOCPClean(ctx, opts.PollInterval, "operator dependency deletion", func(ctx context.Context) (string, error) {
 		live := target.DeepCopy()

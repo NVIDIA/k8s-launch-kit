@@ -17,6 +17,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -187,24 +188,28 @@ func inspectOCPDeletionTarget(ctx context.Context, c client.Client, ref cleanObj
 func deleteOCPRefs(ctx context.Context, c client.Client, refs []cleanObjectRef, interval time.Duration) (int, error) {
 	deleted := 0
 	for _, ref := range refs {
-		live, err := inspectOCPDeletionTarget(ctx, c, ref)
+		// Controllers can write status between the recheck and the delete.
+		err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
+			live, err := inspectOCPDeletionTarget(ctx, c, ref)
+			if err != nil || live == nil {
+				return err
+			}
+			propagation := metav1.DeletePropagationForeground
+			if isCleanRootPolicy(ref.GVK) {
+				propagation = metav1.DeletePropagationBackground
+			}
+			uid, version := live.GetUID(), live.GetResourceVersion()
+			if err := c.Delete(ctx, live, client.PropagationPolicy(propagation), client.Preconditions{UID: &uid, ResourceVersion: &version}); apierrors.IsNotFound(err) {
+				return nil
+			} else if err != nil {
+				return fmt.Errorf("delete %s: %w", cleanRefString(ref), err)
+			}
+			deleted++
+			return nil
+		})
 		if err != nil {
 			return deleted, err
 		}
-		if live == nil {
-			continue
-		}
-		propagation := metav1.DeletePropagationForeground
-		if isCleanRootPolicy(ref.GVK) {
-			propagation = metav1.DeletePropagationBackground
-		}
-		uid, version := live.GetUID(), live.GetResourceVersion()
-		if err := c.Delete(ctx, live, client.PropagationPolicy(propagation), client.Preconditions{UID: &uid, ResourceVersion: &version}); apierrors.IsNotFound(err) {
-			continue
-		} else if err != nil {
-			return deleted, fmt.Errorf("delete %s: %w", cleanRefString(ref), err)
-		}
-		deleted++
 	}
 	err := pollOCPClean(ctx, interval, "selected custom resource deletion", func(ctx context.Context) (string, error) {
 		var pending []string
