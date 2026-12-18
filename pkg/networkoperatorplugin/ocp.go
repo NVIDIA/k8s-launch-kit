@@ -306,7 +306,7 @@ func IsSingleReplicaControlPlane(ctx context.Context, c client.Client) (bool, er
 	}
 	topology, _, err := unstructured.NestedString(infra.Object, "status", "controlPlaneTopology")
 	if err != nil || topology == "" {
-		return false, fmt.Errorf("Infrastructure cluster has no status.controlPlaneTopology")
+		return false, fmt.Errorf("missing Infrastructure cluster status.controlPlaneTopology")
 	}
 	switch topology {
 	case "SingleReplica":

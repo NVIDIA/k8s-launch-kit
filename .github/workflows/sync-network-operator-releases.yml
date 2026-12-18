@@ -35,7 +35,8 @@ jobs:
   sync:
     name: Sync release catalog
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Allow the dispatched CI workflow its full 60-minute budget plus sync setup.
+    timeout-minutes: 75
     outputs:
       catalog_changed: ${{ steps.changes.outputs.changed }}
       release_ref: ${{ steps.merge.outputs.sha || github.sha }}
@@ -80,12 +81,6 @@ jobs:
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Verify synchronized catalog
-        if: steps.changes.outputs.changed == 'true'
-        run: |
-          make build
-          go test -race -count=1 ./...
 
       - name: Create or update pull request
         if: steps.changes.outputs.changed == 'true'
@@ -152,6 +147,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Run pull request checks
+        # CI builds and tests the synchronized commit using the standard test lanes.
         if: steps.changes.outputs.changed == 'true'
         env:
           BRANCH: ${{ steps.pull_request.outputs.branch }}

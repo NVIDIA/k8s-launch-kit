@@ -39,6 +39,11 @@ make build
 ./build/l8k schema
 ```
 
+Nightly Network Operator catalog updates dispatch the standard CI build and test
+lanes for the proposed commit before merging. See
+[CI guidance](../../CONTRIBUTING.md#continuous-integration) for local reproduction;
+catalog-dependent tests must derive expected versions from the catalog.
+
 Global installation is optional for development. When installation is requested,
 `make install` copies the binary and assets, while `make dev-install` links
 assets into the source tree. Both use `scripts/install-local.sh`, can download
