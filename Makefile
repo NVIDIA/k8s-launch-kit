@@ -84,7 +84,6 @@ deps:
 	$(GOMOD) download
 	$(GOMOD) tidy
 
-# CI supplies this environment variable from the reusable workflow.
 GOLANGCILINT_VERSION ?= v2.15.0
 GOLANGCI_LINT = $(CURDIR)/bin/golangci-lint-$(GOLANGCILINT_VERSION)
 

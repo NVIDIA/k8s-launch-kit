@@ -13,6 +13,8 @@ permissions:
 jobs:
   build:
     name: Build (${{ matrix.platforms }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -31,21 +33,46 @@ jobs:
               go.sum
               Makefile
             command: make build-windows build-darwin build-darwin-arm64
-    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@f1ed460e2f6200bd40bc5fd628820be6a5a6e944
-    with:
-      timeout-minutes: 60
-      cache-dependency-path: ${{ matrix.dependencies }}
-      command: ${{ matrix.command }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: ${{ matrix.dependencies }}
+      - name: Build ${{ matrix.platforms }}
+        run: ${{ matrix.command }}
 
   lint:
-    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@f1ed460e2f6200bd40bc5fd628820be6a5a6e944
-    with:
-      timeout-minutes: 60
-      cache-golangci-lint: true
-      command: make lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7.1.0
+        id: go
+        with:
+          go-version-file: go.mod
+      - name: Cache the linter version selected by the Makefile
+        uses: actions/cache@v6
+        with:
+          path: bin/golangci-lint-*
+          key: golangci-lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('Makefile') }}
+      - name: Cache lint analysis
+        uses: actions/cache@v6
+        env:
+          ANALYSIS_PREFIX: golangci-analysis-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('Makefile', 'go.mod', 'go.sum', '.golangci.yml') }}-
+        with:
+          path: ${{ runner.temp }}/golangci-lint
+          key: ${{ env.ANALYSIS_PREFIX }}${{ hashFiles('**/*.go') }}
+          restore-keys: ${{ env.ANALYSIS_PREFIX }}
+      - name: Run lint
+        env:
+          GOLANGCI_LINT_CACHE: ${{ runner.temp }}/golangci-lint
+        run: make lint
 
   tests:
     name: Test (${{ matrix.lane }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -62,10 +89,13 @@ jobs:
           - deployment-6
           - deployment-7
           - deployment-8
-    uses: Mellanox/cloud-orchestration-reusable-workflows/.github/workflows/go-check-reusable.yml@main
-    with:
-      timeout-minutes: 60
-      command: bash scripts/test-ci.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Run tests
+        run: bash scripts/test-ci.sh ${{ strategy.job-index }} ${{ strategy.job-total }}
 
   test-gate:
     name: Complete test suite

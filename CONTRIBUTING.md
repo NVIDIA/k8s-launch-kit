@@ -14,16 +14,16 @@ apply to agent-assisted contributions; `CLAUDE.md` points to the same guide.
 
 ### Continuous integration
 
-Build, test, and lint jobs use `Mellanox/cloud-orchestration-reusable-workflows`.
-Build, lint and the test matrix start independently. One build job checks the
-native CLI and documentation before cross-compiling both Linux binaries.
-The other builds Windows and both macOS binaries. Each uses its own Go cache
-key. Lint caches its versioned binary and analysis data and still runs
-`make lint` on every change.
-Go and golangci-lint versions are selected centrally. CI retains documentation
-contract checks and cross-platform builds, and combines race detection and
-coverage in each test run. `make lint` installs a versioned local binary;
-`GOLANGCILINT_VERSION` can select the same version used by CI.
+Launch Kit defines its build, lint and test jobs in `.github/workflows/ci.yml`.
+They start independently and use the Go version from `go.mod`. One build job
+checks the native CLI and documentation before cross-compiling both Linux
+binaries. The other builds Windows and both macOS binaries. Each uses its
+own Go cache key.
+
+CI runs `make lint` on every change and caches the versioned binary and
+analysis data. The Makefile selects the same linter version locally and in CI.
+Run `make lint` without overriding `GOLANGCILINT_VERSION` to reproduce CI.
+
 The full race-and-coverage run uses a 45-minute per-package timeout because the
 DPF lifecycle suite renders and verifies the retained operator schemas across
 many failure paths. To reproduce that gate, use
