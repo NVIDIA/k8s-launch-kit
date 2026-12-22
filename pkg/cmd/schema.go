@@ -177,6 +177,16 @@ var schemaCmd = &cobra.Command{
 					Type:        "string",
 					Description: "Enable Spectrum-X by passing the SPC-X RA version (e.g. RA2.1, RA2.2, RA2.3, RA2.4, RA3.1, RA3.2). Implies ethernet, sriov, and multirail; hardware-derived mode and plane defaults are persisted by discover.",
 				},
+				"--nais": {
+					Type:        "bool",
+					Default:     "false",
+					Description: "Enable the NAIS east-west profile for NVKE/DSX OS (Network Operator 27.1 or later). Implies ethernet and sriov. Requires the rail mapping in profile.nais.rails; NAIS owns the primary network.",
+				},
+				"--nais-mode": {
+					Type:        "string",
+					Default:     config.NaisModeFull,
+					Description: "NAIS profile mode: full renders host east-west VF/resource-pool policies and localnet CUDNs; cudn-only renders only the CUDNs and leaves VFs and device-plugin pools to NAIS.",
+				},
 				"--multiplane-mode": {
 					Type:        "string",
 					Description: "Spectrum-X multiplane mode override: none, swplb, hwplb. Auto-derived from NIC device ID when omitted.",

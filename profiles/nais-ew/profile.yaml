@@ -1,0 +1,22 @@
+name: NAIS East-West (NVKE / DSX OS)
+plugin: network-operator
+profileRequirements:
+  fabric: ethernet
+  deployment: sriov
+  nais: true
+  minNetworkOperatorRelease: "27.1"
+nodeCapabilities:
+  sriov: true
+  rdma: true
+description: |
+  NAIS east-west rails for NVKE clusters whose primary network is NAIS
+  (OVN-Kubernetes on the DPU). The profile generates the localnet
+  ClusterUserDefinedNetworks for the validated rail mapping and, in full mode,
+  the host VF resource pools and Multus. The primary network is never managed
+  here.
+templates:
+  - 00-values.yaml
+  - 10-nicclusterpolicy.yaml
+  - 40-sriovnetworknodepolicy.yaml
+  - 50-clusteruserdefinednetwork.yaml
+  - 60-example-daemonset.yaml

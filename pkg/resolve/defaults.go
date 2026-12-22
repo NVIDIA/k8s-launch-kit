@@ -144,6 +144,13 @@ func ApplyHardwareDefaultsWithPresence(
 			"cliValue", opts.Routing)
 	}
 
+	// NAIS-specific defaults --------------------------------------------
+	// Fire for --nais on the CLI as well as profile.nais.enable in config:
+	// hardware defaults run before CLI values are applied to the config.
+	if opts.Nais || config.NaisEnabled(cfg) {
+		applyNaisHardwareDefaults(cfg, opts, blocked, &decisions)
+	}
+
 	// Spectrum-X-specific defaults --------------------------------------
 	// Fire when EITHER the user passed --spectrum-x on the CLI OR the
 	// loaded cfg already has spectrumX.enable=true (config-only path).
@@ -296,6 +303,46 @@ func applySpectrumXHardwareDefaults(
 				Reason: fmt.Sprintf("matches --spectrum-x %s", ra),
 			})
 		}
+	}
+}
+
+// applyNaisHardwareDefaults fills the values the NAIS profile implies: an
+// Ethernet fabric, SR-IOV deployment and the first supporting Network Operator
+// release. Explicit values are never replaced; cohort validation rejects
+// contradictions afterwards.
+func applyNaisHardwareDefaults(
+	cfg *config.LaunchKitConfig,
+	opts options.Options,
+	blocked config.PathSet,
+	decisions *[]DefaultDecision,
+) {
+	if canApplyHardwareDefault(blocked, "profile.fabric") && cfg.Profile.Fabric == "" && opts.Fabric == "" {
+		cfg.Profile.Fabric = "ethernet"
+		*decisions = append(*decisions, DefaultDecision{
+			Flag: "--fabric", Value: "ethernet", Reason: "implied by --nais",
+		})
+	}
+	if canApplyHardwareDefault(blocked, "profile.deployment") && cfg.Profile.Deployment == "" && opts.DeploymentType == "" {
+		cfg.Profile.Deployment = "sriov"
+		*decisions = append(*decisions, DefaultDecision{
+			Flag: "--deployment-type", Value: "sriov", Reason: "implied by --nais",
+		})
+	}
+	currentRelease := ""
+	if cfg.NetworkOperator != nil {
+		currentRelease = cfg.NetworkOperator.SelectedRelease
+	}
+	if canApplyHardwareDefault(blocked, "networkOperator.selectedRelease") &&
+		currentRelease == "" && opts.NetworkOperatorRelease == "" {
+		if cfg.NetworkOperator == nil {
+			cfg.NetworkOperator = &config.NetworkOperatorConfig{}
+		}
+		cfg.NetworkOperator.SelectedRelease = config.MinNetworkOperatorReleaseForNais
+		*decisions = append(*decisions, DefaultDecision{
+			Flag:   "--network-operator-release",
+			Value:  config.MinNetworkOperatorReleaseForNais,
+			Reason: "first release supporting --nais",
+		})
 	}
 }
 

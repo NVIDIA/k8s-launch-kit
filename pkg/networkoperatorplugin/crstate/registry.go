@@ -45,6 +45,7 @@ func NewDefault() *Registry {
 	registerSriovValidators(r)
 	registerNicConfigValidators(r)
 	registerSpectrumXValidators(r)
+	registerCUDNValidators(r)
 	r.Register(dmsPlanGVK, dmsPlanValidator)
 	r.Register(schema.GroupVersionKind{Version: "v1", Kind: "ConfigMap"}, configMapValidator)
 	return r
@@ -115,6 +116,9 @@ func NeedsObservationGate(gvk schema.GroupVersionKind) bool {
 		}
 	}
 	if gvk == dmsPlanGVK {
+		return true
+	}
+	if gvk.Group == cudnGroup && gvk.Version == cudnVersion && gvk.Kind == cudnKind {
 		return true
 	}
 	if gvk.Group == spcxGroup && gvk.Version == spcxVersionAlpha2 && gvk.Kind == spcxKindRailPoolConfig {

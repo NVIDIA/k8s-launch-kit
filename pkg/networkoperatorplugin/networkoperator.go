@@ -101,7 +101,7 @@ func (p *NetworkOperatorPlugin) GetVersion() string {
 func (p *NetworkOperatorPlugin) ProfileConfiguredInCmd(options options.Options) bool {
 	return options.Fabric != "" || options.DeploymentType != "" ||
 		options.Routing != "" || options.IgnoreARPSet ||
-		options.SpectrumX || options.TopologyScheme != "" ||
+		options.SpectrumX || options.Nais || options.NaisMode != "" || options.TopologyScheme != "" ||
 		options.IPVersion != "" || options.TopologyFile != ""
 }
 
@@ -125,6 +125,10 @@ func (p *NetworkOperatorPlugin) BuildProfileFromOptions(options options.Options,
 			IPVersion:      options.IPVersion,
 			TopologyFile:   options.TopologyFile,
 		}
+	}
+
+	if options.Nais {
+		profile.Nais = &config.ProfileNais{Enable: true, Mode: options.NaisMode}
 	}
 
 	log.Log.V(1).Info("Built profile for plugin", "plugin", p.GetName(), "profile", profile)

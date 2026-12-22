@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Masterminds/semver/v3"
+
 	"github.com/nvidia/k8s-launch-kit/pkg/config"
 )
 
@@ -47,6 +49,16 @@ func ValidateResolvedConfig(cfg *config.LaunchKitConfig) error {
 	}
 	if err := validateRouting(cfg.Profile); err != nil {
 		return err
+	}
+
+	if config.NaisEnabled(cfg) {
+		return validateNaisCohort(cfg)
+	}
+	if nais := cfg.Profile.Nais; nais != nil {
+		// Inverse cohort: NAIS-only fields must not leak into another profile.
+		if nais.Mode != "" || nais.ResourcePrefix != "" || len(nais.Rails) > 0 || len(nais.NamespaceSelector) > 0 {
+			return fmt.Errorf("profile.nais is configured but nais.enable=false; remove the block or set --nais")
+		}
 	}
 
 	if cfg.Profile.SpectrumX != nil && cfg.Profile.SpectrumX.Enable {
@@ -217,4 +229,60 @@ func validateSpectrumXCohort(cfg *config.LaunchKitConfig) error {
 	}
 
 	return nil
+}
+
+// validateNaisCohort enforces the cross-field rules of the NAIS east-west
+// profile after hardware defaults and CLI overlay.
+func validateNaisCohort(cfg *config.LaunchKitConfig) error {
+	if cfg.Profile.SpectrumX != nil && cfg.Profile.SpectrumX.Enable {
+		return fmt.Errorf("--nais cannot be combined with --spectrum-x; NAIS east-west uses its own rail mapping")
+	}
+	if cfg.Profile.Fabric != "" && cfg.Profile.Fabric != "ethernet" {
+		return fmt.Errorf("--nais requires ethernet fabric, got %q", cfg.Profile.Fabric)
+	}
+	if cfg.Profile.Deployment != "" && cfg.Profile.Deployment != "sriov" {
+		return fmt.Errorf("--nais requires sriov deployment, got %q", cfg.Profile.Deployment)
+	}
+	if cfg.Profile.Routing != "" && cfg.Profile.Routing != config.RoutingDestinationBased {
+		return fmt.Errorf("--routing does not apply to NAIS profiles; OVN owns the secondary networks")
+	}
+	if cfg.Profile.IgnoreARP {
+		return fmt.Errorf("--ignore-arp does not apply to NAIS profiles; remove the flag or set ignoreARP: false")
+	}
+	if cfg.Flavor == config.FlavorOCP {
+		return fmt.Errorf("--nais is not supported with --flavor ocp; NAIS targets NVKE (Kubernetes) clusters")
+	}
+	release := ""
+	if cfg.NetworkOperator != nil {
+		release = cfg.NetworkOperator.SelectedRelease
+	}
+	if release == "" {
+		return fmt.Errorf("--network-operator-release is required when --nais is set (%s or later)", config.MinNetworkOperatorReleaseForNais)
+	}
+	if releaseBelow(release, config.MinNetworkOperatorReleaseForNais) {
+		return fmt.Errorf("--nais requires Network Operator %s or later, got %s", config.MinNetworkOperatorReleaseForNais, release)
+	}
+	return config.ValidateNaisProfile(cfg.Profile.Nais)
+}
+
+// releaseBelow reports whether release (MAJOR.MINOR or semver) is lower than
+// minimum. A malformed value never disqualifies, matching the profile matcher.
+func releaseBelow(release, minimum string) bool {
+	have, err := semver.NewVersion(normalizeRelease(release))
+	if err != nil {
+		return false
+	}
+	want, err := semver.NewVersion(normalizeRelease(minimum))
+	if err != nil {
+		return false
+	}
+	return have.LessThan(want)
+}
+
+func normalizeRelease(release string) string {
+	release = strings.TrimPrefix(release, "v")
+	if strings.Count(release, ".") == 1 {
+		return release + ".0"
+	}
+	return release
 }

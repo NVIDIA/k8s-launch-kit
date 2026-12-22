@@ -159,6 +159,8 @@ func init() {
 	setFlagGroup(discoverCmd, "ignore-arp", GroupProfile)
 	setFlagGroup(discoverCmd, "deploy-nic-configuration-template", GroupProfile)
 	setFlagGroup(discoverCmd, "spectrum-x", GroupProfile)
+	setFlagGroup(discoverCmd, "nais", GroupProfile)
+	setFlagGroup(discoverCmd, "nais-mode", GroupProfile)
 	setFlagGroup(discoverCmd, "multiplane-mode", GroupSpectrumX)
 	setFlagGroup(discoverCmd, "number-of-planes", GroupSpectrumX)
 	setFlagGroup(discoverCmd, "topology-scheme", GroupSpectrumX)

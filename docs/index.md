@@ -33,6 +33,7 @@ pipeline remain unavailable. See the [DPF workflow](user/dpf-workflows.md).
 | Platform engineer selecting a topology profile | [Deployment Profiles](user/profiles.md) |
 | Platform engineer managing mixed hardware | [Heterogeneous Clusters](user/heterogeneous-clusters.md) |
 | Spectrum-X operator | [Spectrum-X](user/spectrum-x.md) |
+| NAIS east-west (NVKE/DSX OS) | [NAIS](user/nais.md) |
 | CI/CD or GitOps integrator | [Automation](integrator/automation.md) |
 | AI agent integrator | [AI Skills](integrator/ai-skills.md) |
 | Operator confirming a deployment is ready for use | [Validation](user/validation.md) |

@@ -1,0 +1,35 @@
+{{- /*
+NicClusterPolicy for NAIS east-west. Only the secondary-network data path is
+requested (Multus and the reference CNI plugins). Ownership follows
+networkOperator.secondaryNetwork: set multus/cniPlugins to "external" when NAIS
+or the platform already installs them. NV-IPAM is not used because the rail
+CUDNs run DHCP IPAM.
+*/ -}}
+{{- $secondary := secondaryNetwork . -}}
+{{- if or $secondary.Multus $secondary.CNIPlugins }}
+apiVersion: mellanox.com/v1alpha1
+kind: NicClusterPolicy
+metadata:
+  name: nic-cluster-policy
+spec:
+  {{- if .NetworkOperator.ImagePullSecrets }}
+  global:
+    imagePullSecrets:
+    {{- range .NetworkOperator.ImagePullSecrets }}
+      - "{{ . }}"
+    {{- end }}
+  {{- end }}
+  secondaryNetwork:
+    {{- if $secondary.CNIPlugins }}
+    cniPlugins:
+      image: plugins
+      repository: "{{.NetworkOperator.Repository}}"
+      version: "{{.NetworkOperator.ComponentVersion}}"
+    {{- end }}
+    {{- if $secondary.Multus }}
+    multus:
+      image: multus-cni
+      repository: "{{.NetworkOperator.Repository}}"
+      version: "{{.NetworkOperator.ComponentVersion}}"
+    {{- end }}
+{{- end }}

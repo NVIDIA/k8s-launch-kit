@@ -271,3 +271,34 @@ func TestServedStorageVersion(t *testing.T) {
 
 	assert.Empty(t, servedStorageVersion(nil))
 }
+
+func TestListClusterScopedCleanResourcesOnlySelectsGeneratedCUDNs(t *testing.T) {
+	generated := testCleanObject(naisCUDNGVK, "", "ew-r0p0")
+	generated.SetLabels(map[string]string{NaisProfileLabelKey: NaisProfileLabelValue})
+	naisOwned := testCleanObject(naisCUDNGVK, "", "primary-net")
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, apiextv1.AddToScheme(scheme))
+	for _, gvk := range append([]schema.GroupVersionKind{naisCUDNGVK}, clusterScopedCleanKinds...) {
+		obj := &unstructured.Unstructured{}
+		obj.SetGroupVersionKind(gvk)
+		scheme.AddKnownTypeWithName(gvk, obj)
+		list := &unstructured.UnstructuredList{}
+		list.SetGroupVersionKind(gvk.GroupVersion().WithKind(gvk.Kind + "List"))
+		scheme.AddKnownTypeWithName(list.GroupVersionKind(), list)
+	}
+	kubeClient := fake.NewClientBuilder().WithScheme(scheme).WithRuntimeObjects(generated, naisOwned).Build()
+
+	refs, err := listClusterScopedCleanResources(context.Background(), kubeClient)
+	require.NoError(t, err)
+	require.Len(t, refs, 1, "NAIS-owned CUDNs must survive clean")
+	assert.Equal(t, "ew-r0p0", refs[0].Name)
+	assert.Equal(t, naisCUDNGVK, refs[0].GVK)
+}
+
+func TestListClusterScopedCleanResourcesToleratesMissingCUDNAPI(t *testing.T) {
+	// newCleanTestClient does not register the CUDN kind (no NAIS on cluster).
+	refs, err := listClusterScopedCleanResources(context.Background(), newCleanTestClient(t))
+	require.NoError(t, err)
+	assert.Empty(t, refs)
+}

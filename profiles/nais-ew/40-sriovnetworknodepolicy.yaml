@@ -1,0 +1,44 @@
+{{- /*
+Full mode only: one SriovNetworkNodePolicy per rail. It creates the host VFs on
+the rail PF and advertises the rail resource pool that the CUDN annotation and
+the workload request reference. Rendered per source group so the node selector
+matches that hardware.
+*/ -}}
+{{- if eq .Profile.Nais.EffectiveMode "full" -}}
+{{- $rails := naisRails .Profile.Nais -}}
+{{- /* .ClusterConfig.NodeSelector keeps this template in per-group render mode. */ -}}
+{{- range $i, $rail := $rails }}
+{{ if $i }}---
+{{ end -}}
+apiVersion: sriovnetwork.openshift.io/v1
+kind: SriovNetworkNodePolicy
+metadata:
+  name: nais-ew-{{$rail.Name}}{{suffix $.ClusterConfig.Identifier}}
+  namespace: "{{$.NetworkOperator.Namespace}}"
+spec:
+  deviceType: netdevice
+  {{- if gt $.Sriov.EthernetMtu 0 }}
+  mtu: {{$.Sriov.EthernetMtu}}
+  {{- end }}
+  {{- if $.ClusterConfig.NodeSelector }}
+  nodeSelector:
+    {{- range $key, $value := $.ClusterConfig.NodeSelector }}
+    {{ $key }}: "{{ $value }}"
+    {{- end }}
+  {{- end }}
+  nicSelector:
+    {{- if $rail.NetworkInterface }}
+    pfNames:
+      - "{{$rail.NetworkInterface}}"
+    {{- else }}
+    vendor: "15b3"
+    rootDevices:
+      - "{{$rail.PciAddress}}"
+    {{- end }}
+  isRdma: true
+  linkType: ETH
+  numVfs: {{$.Sriov.NumVfs}}
+  priority: {{$.Sriov.Priority}}
+  resourceName: {{printf "%q" $rail.ResourceName}}
+{{- end }}
+{{- end }}
