@@ -77,7 +77,7 @@ releases:
       operatorRepository: nvcr.io/nvstaging/mellanox
       helmRepoURL: https://helm.ngc.nvidia.com/nvstaging/mellanox
     docaDriver:
-      version: doca4.0.0-27.01-025000-0
+      version: doca4.0.0-27.01-030000-0
     xPlane:
       repository: nvcr.io/nvstaging/doca
       version: 4.0.0032
