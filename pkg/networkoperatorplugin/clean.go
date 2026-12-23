@@ -238,6 +238,11 @@ func listClusterScopedCleanResources(
 	kubeClient client.Client,
 ) ([]cleanObjectRef, error) {
 	var refs []cleanObjectRef
+	generated, err := listGeneratedCUDNs(ctx, kubeClient)
+	if err != nil {
+		return nil, err
+	}
+	refs = append(refs, generated...)
 	for _, gvk := range clusterScopedCleanKinds {
 		list := &unstructured.UnstructuredList{}
 		list.SetGroupVersionKind(gvk.GroupVersion().WithKind(gvk.Kind + "List"))
@@ -253,6 +258,32 @@ func listClusterScopedCleanResources(
 		for i := range list.Items {
 			refs = append(refs, cleanObjectRef{GVK: gvk, Name: list.Items[i].GetName(), UID: list.Items[i].GetUID()})
 		}
+	}
+	return refs, nil
+}
+
+// naisCUDNGVK is the OVN-Kubernetes localnet network rendered by the NAIS
+// east-west profile.
+var naisCUDNGVK = schema.GroupVersionKind{Group: "k8s.ovn.org", Version: "v1", Kind: "ClusterUserDefinedNetwork"}
+
+// listGeneratedCUDNs returns only the ClusterUserDefinedNetworks stamped by the
+// NAIS east-west profile. CUDNs are shared with NAIS itself (primary
+// networks), so they are intentionally NOT in clusterScopedCleanKinds: clean
+// must never match them by Kind alone.
+func listGeneratedCUDNs(ctx context.Context, kubeClient client.Client) ([]cleanObjectRef, error) {
+	list := &unstructured.UnstructuredList{}
+	list.SetGroupVersionKind(naisCUDNGVK.GroupVersion().WithKind(naisCUDNGVK.Kind + "List"))
+	err := kubeClient.List(ctx, list, client.MatchingLabels{NaisProfileLabelKey: NaisProfileLabelValue})
+	if err != nil {
+		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("list generated %s resources: %w", naisCUDNGVK.String(), err)
+	}
+	sort.Slice(list.Items, func(i, j int) bool { return list.Items[i].GetName() < list.Items[j].GetName() })
+	refs := make([]cleanObjectRef, 0, len(list.Items))
+	for i := range list.Items {
+		refs = append(refs, cleanObjectRef{GVK: naisCUDNGVK, Name: list.Items[i].GetName(), UID: list.Items[i].GetUID()})
 	}
 	return refs, nil
 }

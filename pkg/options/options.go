@@ -96,6 +96,10 @@ type Options struct {
 	TopologyScheme string `flag:"topology-scheme" config:"profile.spectrumX.topologyType" scopes:"root,generate,discover" usage:"Spectrum-X topology scheme: 2-tier or 3-tier"`
 	IPVersion      string `flag:"ip-version" config:"profile.spectrumX.ipVersion" scopes:"root,generate,discover" usage:"Spectrum-X address family: ipv4 or ipv6"`
 	TopologyFile   string `flag:"topology-file" config:"profile.spectrumX.topologyFile" scopes:"root,generate,discover" usage:"Path to a Spectrum-X reference-generator or NVIDIA AIR topology JSON file"`
+	// Nais selects the NAIS east-west profile (NVKE/DSX OS). The rail mapping
+	// itself is YAML-only (profile.nais.rails).
+	Nais     bool   `flag:"nais" config:"profile.nais.enable" scopes:"root,generate,discover" usage:"Enable the NAIS east-west profile (NVKE/DSX OS, Network Operator 27.1+); requires profile.nais.rails"`
+	NaisMode string `flag:"nais-mode" config:"profile.nais.mode" scopes:"root,generate,discover" usage:"NAIS profile mode: full (host VF pools and CUDNs) or cudn-only"`
 	// SpectrumXConfig points to a legacy ConfigMap or raw data.profile YAML for
 	// RA2.3, or a full doSPCX archive or blueprint ConfigMap.
 	// SpectrumXConfigMapName is required only for a raw legacy profile body.

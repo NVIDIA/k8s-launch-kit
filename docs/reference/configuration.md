@@ -776,6 +776,12 @@ profile:
 | `spectrumX.dmsParameters` | Additional RA3.2 planner parameters as a string map. For example, `SP_XGS: "true"`. |
 | `spectrumX.useDRA` | Render DRA `ResourceClaimTemplate` workload allocation; see [prerequisites](../user/spectrum-x.md#dra-workload-allocation). |
 
+| `nais.enable` | Select the [NAIS east-west profile](../user/nais.md). Requires Network Operator 27.1 or later; cannot be combined with Spectrum-X. |
+| `nais.mode` | `full` (default) renders host VF pools and CUDNs; `cudn-only` renders only the CUDNs. |
+| `nais.resourcePrefix` | Device-plugin resource prefix. Defaults to `nvidia.com`. |
+| `nais.namespaceSelector` | Label map used as the CUDN `namespaceSelector.matchLabels`. Defaults to the cluster `networkNamespaces`. |
+| `nais.rails[]` | Required rail table: `name`, optional `physicalNetworkName` and `resourceName`, and `networkInterface` or `pciAddress` (required in `full` mode). |
+
 The example above is a standard profile. When Spectrum-X is disabled, omit
 its RA, mode, plane, topology, and ConfigMap fields; setting them is an error.
 For an enabled RA2.3 profile, start with the

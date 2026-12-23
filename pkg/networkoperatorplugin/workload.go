@@ -135,6 +135,11 @@ func buildNetworkAnnotation(cfg *config.LaunchKitConfig, group *config.ClusterCo
 		return strings.Join(parts, ",")
 	}
 
+	// NAIS attaches the rails through CUDN-generated attachment definitions.
+	if isNais(cfg) {
+		return naisNetworkNames(cfg)
+	}
+
 	// Determine network name based on deployment type
 	var networkName string
 	switch cfg.Profile.Deployment {
@@ -208,6 +213,11 @@ func buildNetworkResources(cfg *config.LaunchKitConfig, group *config.ClusterCon
 			}
 		}
 		return resources
+	}
+
+	// NAIS requests one VF from every rail pool.
+	if isNais(cfg) {
+		return naisResourceRequests(cfg)
 	}
 
 	// Non-Spectrum-X profiles

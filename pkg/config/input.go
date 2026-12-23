@@ -246,6 +246,9 @@ func NormalizeResolvedConfigWithPresence(cfg *LaunchKitConfig, source string, pr
 			return fmt.Errorf("invalid spectrum-x profile config in %s: %w", displaySource(source), err)
 		}
 	}
+	if cfg.Profile != nil {
+		NormalizeNaisProfileConfig(cfg.Profile.Nais)
+	}
 	if err := NormalizeMaintenance(cfg); err != nil {
 		return fmt.Errorf("invalid maintenance config in %s: %w", displaySource(source), err)
 	}

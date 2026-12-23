@@ -146,6 +146,13 @@ the rest of the supplied configuration.
 `--groups`, `--gpu-type`, and `--for` apply to standalone generation and the
 root pipeline. The remaining profile flags also apply to discovery.
 
+## NAIS Flags
+
+| Flag | Description |
+| --- | --- |
+| `--nais` | Enable the [NAIS east-west profile](../user/nais.md) for NVKE/DSX OS. Requires Network Operator 27.1 or later and the rail mapping in `profile.nais.rails`. |
+| `--nais-mode` | `full` (host VF pools and CUDNs, default) or `cudn-only`. |
+
 ## Spectrum-X Flags
 
 | Flag | Description |
