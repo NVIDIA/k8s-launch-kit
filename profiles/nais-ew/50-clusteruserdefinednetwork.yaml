@@ -1,0 +1,44 @@
+{{- /*
+One localnet ClusterUserDefinedNetwork per east-west rail. OVN-Kubernetes
+creates the NetworkAttachmentDefinition (same name) in every selected
+namespace. physicalNetworkName must equal the DPU ovn-bridge-mappings network
+name for the rail; the resourceName annotation lets the resource injector attach
+the matching VF pool. IPAM is DHCP (no NV-IPAM). The profile label scopes
+`l8k clean` to the networks generated here.
+*/ -}}
+{{- $rails := naisRails .Profile.Nais -}}
+{{- range $i, $rail := $rails }}
+{{ if $i }}---
+{{ end -}}
+apiVersion: k8s.ovn.org/v1
+kind: ClusterUserDefinedNetwork
+metadata:
+  name: {{$rail.CUDNName}}
+  labels:
+    nvidia.kubernetes-launch-kit/profile: nais-ew
+  annotations:
+    k8s.v1.cni.cncf.io/resourceName: {{$rail.ResourceKey}}
+spec:
+  namespaceSelector:
+  {{- if $.Profile.Nais.NamespaceSelector }}
+    matchLabels:
+    {{- range $key, $value := $.Profile.Nais.NamespaceSelector }}
+      {{ printf "%q" $key }}: {{ printf "%q" $value }}
+    {{- end }}
+  {{- else }}
+    matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values:
+        {{- range $ns := $.NetworkNamespaces }}
+          - {{ printf "%q" $ns }}
+        {{- end }}
+  {{- end }}
+  network:
+    topology: Localnet
+    localnet:
+      role: Secondary
+      physicalNetworkName: {{ printf "%q" $rail.PhysicalNetworkName }}
+      ipam:
+        mode: DHCP
+{{- end }}

@@ -100,6 +100,7 @@ Check the selected PCI-to-netdev mapping and required character devices using th
 | Spectrum-X RA2.4 | Ethernet | `sriov` | Network Operator >=26.10; doSPCX bundle, platformType, optional swPlane/OVS settings; see release prerequisites |
 | Spectrum-X RA3.1 | Ethernet | `sriov` | Same doSPCX contract; eight-plane VR HWPLB generation with compatible NCO and bundle |
 | Spectrum-X RA3.2 | Ethernet | `sriov` | [Blueprint and shared DMS plan](spectrum-x.md#ra32-blueprint-and-dms-plan) on 27.1 or later. |
+| NAIS east-west (`--nais`) | Ethernet | `sriov` | Network Operator 27.1 or later on NVKE/DSX OS; localnet `ClusterUserDefinedNetwork` per rail, plus `SriovNetworkNodePolicy` pools in `full` mode. See [NAIS](nais.md). |
 
 ## Selection Guidance
 

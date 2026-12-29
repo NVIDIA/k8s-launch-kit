@@ -66,6 +66,9 @@ func DefaultLaunchKitConfig() (*LaunchKitConfig, error) {
 			return nil, fmt.Errorf("invalid embedded spectrum-x profile config: %w", err)
 		}
 	}
+	if cfg.Profile != nil {
+		NormalizeNaisProfileConfig(cfg.Profile.Nais)
+	}
 	if err := NormalizeMaintenance(&cfg); err != nil {
 		return nil, fmt.Errorf("invalid embedded maintenance config: %w", err)
 	}
@@ -831,6 +834,8 @@ type Profile struct {
 	// Programmatic callers that need an explicit false can set both fields.
 	MultirailSet bool              `yaml:"-"`
 	SpectrumX    *ProfileSpectrumX `yaml:"spectrumX,omitempty"`
+	// Nais selects the NAIS east-west profile (NVKE/DSX OS, Network Operator 27.1+).
+	Nais *ProfileNais `yaml:"nais,omitempty"`
 }
 
 // UnmarshalYAML preserves whether the multirail key was present. A plain bool
@@ -844,6 +849,7 @@ func (p *Profile) UnmarshalYAML(unmarshal func(interface{}) error) error {
 		Routing    string            `yaml:"routing,omitempty"`
 		IgnoreARP  *bool             `yaml:"ignoreARP,omitempty"`
 		SpectrumX  *ProfileSpectrumX `yaml:"spectrumX,omitempty"`
+		Nais       *ProfileNais      `yaml:"nais,omitempty"`
 	}
 	if err := unmarshal(&raw); err != nil {
 		return err
@@ -854,6 +860,7 @@ func (p *Profile) UnmarshalYAML(unmarshal func(interface{}) error) error {
 		Deployment: raw.Deployment,
 		Routing:    raw.Routing,
 		SpectrumX:  raw.SpectrumX,
+		Nais:       raw.Nais,
 	}
 	if raw.Multirail != nil {
 		p.Multirail = *raw.Multirail
@@ -874,12 +881,14 @@ func (p Profile) MarshalYAML() (interface{}, error) {
 		Routing    string            `yaml:"routing,omitempty"`
 		IgnoreARP  *bool             `yaml:"ignoreARP,omitempty"`
 		SpectrumX  *ProfileSpectrumX `yaml:"spectrumX,omitempty"`
+		Nais       *ProfileNais      `yaml:"nais,omitempty"`
 	}
 	raw.Fabric = p.Fabric
 	raw.Deployment = p.Deployment
 	raw.Multirail = p.Multirail
 	raw.Routing = p.Routing
 	raw.SpectrumX = p.SpectrumX
+	raw.Nais = p.Nais
 	if p.IgnoreARP || p.IgnoreARPSet {
 		ignoreARP := p.IgnoreARP
 		raw.IgnoreARP = &ignoreARP
@@ -1072,6 +1081,9 @@ func LoadFullConfigWithSource(configPath string, logger logr.Logger) (*LaunchKit
 		if err := NormalizeSpectrumXProfileConfig(config.Profile.SpectrumX); err != nil {
 			return nil, nil, fmt.Errorf("invalid spectrum-x profile config in %s: %w", configPath, err)
 		}
+	}
+	if config.Profile != nil {
+		NormalizeNaisProfileConfig(config.Profile.Nais)
 	}
 	if err := NormalizeMaintenance(config); err != nil {
 		return nil, nil, fmt.Errorf("invalid maintenance config in %s: %w", configPath, err)

@@ -176,6 +176,8 @@ func init() {
 	setFlagGroup(generateCmd, "ignore-arp", GroupProfile)
 	setFlagGroup(generateCmd, "deploy-nic-configuration-template", GroupProfile)
 	setFlagGroup(generateCmd, "spectrum-x", GroupProfile)
+	setFlagGroup(generateCmd, "nais", GroupProfile)
+	setFlagGroup(generateCmd, "nais-mode", GroupProfile)
 	setFlagGroup(generateCmd, "groups", GroupProfile)
 	setFlagGroup(generateCmd, "gpu-type", GroupProfile)
 	setFlagGroup(generateCmd, "for", GroupProfile)

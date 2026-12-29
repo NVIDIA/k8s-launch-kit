@@ -104,6 +104,12 @@ const deployPollInterval = 3 * time.Second
 // deploy-wide context. A shorter deploy-wide context deadline still wins.
 const nicInterfaceNameTemplateReconcileTimeout = 5 * time.Minute
 
+// cudnReconcileTimeout bounds the retry window after OVN-Kubernetes reports
+// NetworkCreated=False. The condition flips to False transiently while the
+// NetworkAttachmentDefinitions are being created, so a failure is only
+// terminal once it persists for this long.
+const cudnReconcileTimeout = 2 * time.Minute
+
 // appliedManifest pairs immutable desired intent for an applied "other" manifest with the
 // information phase 4 needs to gate on controller observation:
 // awaitObservationAfterRV holds the resourceVersion the server
@@ -383,6 +389,11 @@ func applyBundleWithInstaller(ctx context.Context, kubeClient client.Client, art
 					}
 				}
 				if err != nil {
+					if isMissingCUDNAPI(obj, err) {
+						err = fmt.Errorf("%w: the %s API is not installed; the NAIS east-west profile requires "+
+							"NAIS (OVN-Kubernetes) to own the primary network and publish the ClusterUserDefinedNetwork CRD before "+
+							"deploying", err, naisCUDNGVK.Group)
+					}
 					uiOutput.Error("Failed to apply %s: %v", label, err)
 					return err
 				}
@@ -425,6 +436,12 @@ func applyBundleWithInstaller(ctx context.Context, kubeClient client.Client, art
 	}
 
 	return nil
+}
+
+// isMissingCUDNAPI reports a NoMatch failure for the OVN-Kubernetes
+// ClusterUserDefinedNetwork kind, i.e. NAIS is not (yet) running on the cluster.
+func isMissingCUDNAPI(obj *unstructured.Unstructured, err error) bool {
+	return meta.IsNoMatchError(err) && obj.GroupVersionKind() == naisCUDNGVK
 }
 
 func retryDependentAPI(ctx context.Context, c client.Client, desired *unstructured.Unstructured, cfg *config.LaunchKitConfig) (*unstructured.Unstructured, error) {
@@ -785,6 +802,9 @@ func manifestRetryableErrorTimeout(obj *unstructured.Unstructured) time.Duration
 		gvk.Version == "v1alpha1" &&
 		gvk.Kind == "NicInterfaceNameTemplate" {
 		return nicInterfaceNameTemplateReconcileTimeout
+	}
+	if gvk == naisCUDNGVK {
+		return cudnReconcileTimeout
 	}
 	return 0
 }

@@ -217,6 +217,8 @@ Host Target Profile Selection Flags:
       --groups strings           Generate manifests only for the named source groups (comma-separated identifiers from cluster-config.yaml). Mutually exclusive with --gpu-type.
       --ignore-arp               Chain the tuning CNI meta-plugin to prevent ARP flux across pod rails
       --multirail                Override multirail deployment (defaults to true when absent; use --multirail=false to opt out)
+      --nais                     Enable the NAIS east-west profile (NVKE/DSX OS, Network Operator 27.1+); requires profile.nais.rails
+      --nais-mode string         NAIS profile mode: full (host VF pools and CUDNs) or cudn-only
       --routing string           Secondary-network routing mode: destination-based or source-based
       --spectrum-x string        Enable Spectrum-X by passing the SPC-X RA version
 

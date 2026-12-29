@@ -199,6 +199,20 @@ established unnamed sole source SHALL retain its empty ID through explicit
 - **WHEN** selected sources sharing a GPU label have different rail-count buckets
 - **THEN** each resource retains only its intended source IDs, enabling deployment to reject a shared selector that includes another bucket's workers.
 
+### Requirement: Strict opt-in NAIS profile
+
+The NAIS east-west profile SHALL be selected only when `profile.nais.enable` is set, and a NAIS request SHALL NOT select a non-NAIS profile. The rail-to-NIC mapping is explicit input and SHALL be validated for unique rail names, physical network names, resource names and PFs before any file is rendered. The `full` mode renders host SR-IOV pools; `cudn-only` renders none.
+
+#### Scenario: NAIS combined with another profile family
+
+- **WHEN** NAIS is requested together with Spectrum-X, OpenShift, source-based routing, `ignoreARP`, or a Network Operator release below 27.1
+- **THEN** resolution or selection fails with the conflicting setting named, and no output is replaced.
+
+#### Scenario: Mode controls host resources
+
+- **WHEN** the NAIS profile renders in `cudn-only` mode
+- **THEN** no `SriovNetworkNodePolicy` is produced and the sriov-network-operator subchart is disabled, while CUDNs and the example workload are still rendered.
+
 ## Baseline and limits
 
 Current profile lookup is first-match; this spec does not introduce universal ambiguity rejection. Existing render maps do not universally detect pre-overwrite collisions: the collision requirement is an extension obligation, with legacy coverage to be assessed when touched. `ScopeClusterWide` may render a namespaced ConfigMap, while SCCs may render per workload namespace. [Resource kinds](../resource-kinds/spec.md) owns API/readiness integration; [artifacts](../artifact-handoff/spec.md) owns post-render structural validation.

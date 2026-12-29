@@ -96,6 +96,7 @@ nav:
       - Deploy manifests: advanced/deployment.md
       - Deploy on OpenShift: user/openshift.md
       - Deploy Spectrum-X networking: user/spectrum-x.md
+      - Deploy NAIS east-west networking: user/nais.md
       - Deploy to mixed hardware: user/heterogeneous-clusters.md
       - Use topology presets: user/presets.md
       - Use the network in an application: user/workloads.md

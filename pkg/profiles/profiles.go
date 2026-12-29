@@ -36,6 +36,10 @@ type ProfileRequirements struct {
 	Deployment string                        `yaml:"deployment"`
 	Multirail  *bool                         `yaml:"multirail"`
 	SpectrumX  *ProfileRequirementsSpectrumX `yaml:"spectrumX,omitempty"`
+	// Nais, when true, marks a NAIS east-west profile. NAIS is a strict
+	// opt-in: only profiles that declare it match a config with
+	// profile.nais.enable, and such configs match no other profile.
+	Nais *bool `yaml:"nais,omitempty"`
 	// MinNetworkOperatorRelease is the lowest --network-operator-release this
 	// profile supports (MAJOR.MINOR or full semver, e.g. "26.4"). When non-empty,
 	// Validate rejects the profile if the user has selected a lower release.
@@ -200,6 +204,20 @@ func (p *Profile) Validate(requirements *config.Profile, capabilities *config.Cl
 
 	if p.ProfileRequirements.Multirail != nil && *p.ProfileRequirements.Multirail != requirements.Multirail {
 		return false, fmt.Sprintf("selected multirail setting does not match profile requirements: %t", *p.ProfileRequirements.Multirail)
+	}
+
+	// NAIS is a strict, explicit opt-in, symmetric to Spectrum-X below: the
+	// user's profile.nais.enable and the profile's nais requirement must agree.
+	naisRequested := requirements.Nais != nil && requirements.Nais.Enable
+	naisProfile := p.ProfileRequirements.Nais != nil && *p.ProfileRequirements.Nais
+	if naisRequested && !naisProfile {
+		return false, "user requested NAIS but this profile is not a NAIS profile"
+	}
+	if naisProfile && !naisRequested {
+		return false, "profile requires NAIS but it is not enabled"
+	}
+	if naisProfile && requirements.SpectrumX != nil && requirements.SpectrumX.Enable {
+		return false, "NAIS cannot be combined with Spectrum-X"
 	}
 
 	// Spectrum-X is a strict, explicit opt-in. If the user enabled it, only

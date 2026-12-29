@@ -40,6 +40,8 @@ import (
 
 // templateFuncs provides helper functions for Go templates
 var templateFuncs = template.FuncMap{
+	"naisRails":             naisRails,
+	"naisProfile":           naisProfile,
 	"spectrumXEndpoints":    spectrumXEndpoints,
 	"spectrumXClaims":       spectrumXClaims,
 	"spectrumXPlatform":     config.SpectrumXPlatformForGroup,
@@ -849,7 +851,7 @@ func ProcessTemplate(templatePath string, cfg *config.LaunchKitConfig, groupFilt
 	// the naming template. Work on a copy so rendering preserves saved inventory.
 	if cfg != nil && cfg.NicConfigurationOperator != nil &&
 		cfg.NicConfigurationOperator.DeployNicInterfaceNameTemplate &&
-		cfg.Profile != nil && cfg.Profile.Multirail && !isSpectrumX(cfg) {
+		cfg.Profile != nil && cfg.Profile.Multirail && !isSpectrumX(cfg) && !isNais(cfg) {
 		resolved, err := config.CloneConfig(cfg)
 		if err != nil {
 			return nil, fmt.Errorf("copy interface naming configuration: %w", err)
@@ -1076,6 +1078,14 @@ func (p *NetworkOperatorPlugin) GenerateProfileDeploymentFiles(profile *profiles
 		return nil, fmt.Errorf("copy resolved configuration: %w", err)
 	}
 	cfg = resolved
+	if isNais(cfg) {
+		// Direct library callers may bypass resolution; normalize the cloned
+		// profile and validate the rail mapping before rendering anything.
+		config.NormalizeNaisProfileConfig(cfg.Profile.Nais)
+		if err := config.ValidateNaisProfile(cfg.Profile.Nais); err != nil {
+			return nil, err
+		}
+	}
 	config.ApplyNvIpamDefaults(cfg)
 	EnsureOCPOperatorInstallDefaults(cfg)
 	config.PopulateSpectrumXPlatforms(cfg.ClusterConfig)
@@ -1092,7 +1102,7 @@ func (p *NetworkOperatorPlugin) GenerateProfileDeploymentFiles(profile *profiles
 	if err := validateSpectrumXGeneration(cfg, filtered); err != nil {
 		return nil, err
 	}
-	if cfg.NicConfigurationOperator != nil && cfg.NicConfigurationOperator.DeployNicConfigurationTemplate && !isSpectrumX(cfg) {
+	if cfg.NicConfigurationOperator != nil && cfg.NicConfigurationOperator.DeployNicConfigurationTemplate && !isSpectrumX(cfg) && !isNais(cfg) {
 		if err := validateNicConfigurationScope(filtered); err != nil {
 			return nil, err
 		}
@@ -1126,7 +1136,7 @@ func (p *NetworkOperatorPlugin) GenerateProfileDeploymentFiles(profile *profiles
 	// cfg is already cloned, so this rendering decision preserves caller input.
 	if cfg.NicConfigurationOperator != nil &&
 		cfg.NicConfigurationOperator.DeployNicInterfaceNameTemplate &&
-		len(filtered) == 1 && !isSpectrumX(cfg) &&
+		len(filtered) == 1 && !isSpectrumX(cfg) && !isNais(cfg) &&
 		!requiresRdmaSharedInterfaceNames(cfg, filtered[0]) {
 		cfg.NicConfigurationOperator.DeployNicInterfaceNameTemplate = false
 	}

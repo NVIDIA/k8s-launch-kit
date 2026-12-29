@@ -60,6 +60,11 @@ func (l *Launcher) recordResolvedProfile(fullConfig *config.LaunchKitConfig) {
 		"routing":    fullConfig.Profile.Routing,
 		"ignoreARP":  fmt.Sprintf("%v", fullConfig.Profile.IgnoreARP),
 	}
+	if nais := fullConfig.Profile.Nais; nais != nil && nais.Enable {
+		l.result.Profile["nais"] = "true"
+		l.result.Profile["naisMode"] = nais.EffectiveMode()
+		l.result.Profile["naisRails"] = fmt.Sprintf("%d", len(nais.Rails))
+	}
 	if spectrumX := fullConfig.Profile.SpectrumX; spectrumX != nil && spectrumX.Enable {
 		l.result.Profile["spectrumX"] = "true"
 		l.result.Profile["multiplaneMode"] = spectrumX.MultiplaneMode

@@ -99,6 +99,11 @@ var crScopeByKind = map[string]CRScope{
 	"NodeFeatureDiscovery":       ScopeClusterWide,
 	"SecurityContextConstraints": ScopePerNetworkNamespace,
 
+	// NAIS east-west rails (k8s.ovn.org). Cluster-scoped and shared by every
+	// source group: one set per cluster, never per bucket or per namespace.
+	// Selected namespaces come from the CUDN namespaceSelector.
+	"ClusterUserDefinedNetwork": ScopeClusterWide,
+
 	// Opt-in OpenShift OLM install artifacts (ScopeClusterWide: rendered once
 	// from the ocpOperatorInstall block, not per source group).
 	"Namespace":     ScopeClusterWide,

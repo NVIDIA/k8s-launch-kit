@@ -87,6 +87,15 @@ Deploy and validate SHALL accept NIC configuration convergence only when each ma
 - **WHEN** all matched devices carry current configuration and ConfigUpdateInProgress=False with reason UpdateSuccessful and any required firmware gate passes
 - **THEN** deploy and validate classify the template as ready.
 
+### Requirement: Shared cluster-scoped Kinds
+
+A cluster-scoped Kind that other systems also own MUST NOT be added to the Kind-wide clean or stray-deletion lists. Launch Kit SHALL stamp the objects it renders with an ownership label and delete only objects that carry it. A missing served API for such a Kind SHALL fail deployment with the prerequisite named.
+
+#### Scenario: NAIS ClusterUserDefinedNetwork
+
+- **WHEN** the NAIS east-west profile renders `k8s.ovn.org/v1` `ClusterUserDefinedNetwork` resources
+- **THEN** each carries `nvidia.kubernetes-launch-kit/profile: nais-ew`, readiness is the OVN-Kubernetes `NetworkCreated` condition, `l8k clean` deletes only labelled CUDNs, and an absent `k8s.ovn.org` API reports that NAIS must be installed first.
+
 ## Baseline and limits
 
 Unregistered GVKs currently default to existence-only; some scope handling also has legacy fallback. OCP operator configuration has specialized validation outside the registry. `NeedsObservationGate` uses resource-version changes as a heuristic, not universal observed-generation proof; standalone validation lacks apply history. These are not upgraded by this documentation. [Managed effects](../managed-effects/spec.md) owns mutation/deletion policy, and [outcomes](../outcomes-evidence/spec.md) owns aggregate acceptance.
@@ -94,4 +103,4 @@ Unregistered GVKs currently default to existence-only; some scope handling also 
 ## Integration and evidence
 
 - Implementation: [registry](../../../pkg/networkoperatorplugin/crstate/registry.go), [state](../../../pkg/networkoperatorplugin/crstate/state.go), [deployment](../../../pkg/networkoperatorplugin/deployment_bundle.go), [validation](../../../pkg/networkoperatorplugin/validate.go).
-- Existing suites: [registry](../../../pkg/networkoperatorplugin/crstate/registry_test.go), [NIC configuration](../../../pkg/networkoperatorplugin/crstate/nicconfig_test.go), [Spectrum-X](../../../pkg/networkoperatorplugin/crstate/spectrumx_test.go), [deployment bundle](../../../pkg/networkoperatorplugin/deployment_bundle_test.go), [OCP validation](../../../pkg/networkoperatorplugin/ocp_validate_test.go).
+- Existing suites: [registry](../../../pkg/networkoperatorplugin/crstate/registry_test.go), [NIC configuration](../../../pkg/networkoperatorplugin/crstate/nicconfig_test.go), [Spectrum-X](../../../pkg/networkoperatorplugin/crstate/spectrumx_test.go), [CUDN](../../../pkg/networkoperatorplugin/crstate/cudn_test.go), [deployment bundle](../../../pkg/networkoperatorplugin/deployment_bundle_test.go), [OCP validation](../../../pkg/networkoperatorplugin/ocp_validate_test.go).
