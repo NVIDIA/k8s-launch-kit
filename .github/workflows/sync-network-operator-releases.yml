@@ -15,11 +15,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 name: Sync Network Operator releases
+run-name: "Sync Network Operator releases${{ inputs.dispatch_id && format(' [{0}]', inputs.dispatch_id) || '' }}"
 
 on:
   schedule:
     - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      dispatch_id:
+        description: Correlation ID set by the dispatching workflow
+        required: false
+        type: string
   push:
     branches: [main]
     paths:
@@ -28,6 +34,7 @@ on:
 concurrency:
   group: sync-network-operator-releases
   cancel-in-progress: false
+  queue: max
 
 permissions: {}
 
@@ -39,7 +46,7 @@ jobs:
     timeout-minutes: 75
     outputs:
       catalog_changed: ${{ steps.changes.outputs.changed }}
-      release_ref: ${{ steps.merge.outputs.sha || github.sha }}
+      release_ref: ${{ steps.merge.outputs.sha || steps.checkout.outputs.commit }}
       release_tag: ${{ steps.release.outputs.tag }}
     permissions:
       actions: write
@@ -48,9 +55,11 @@ jobs:
       pull-requests: write
     steps:
       - name: Check out code
+        id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          ref: main
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
